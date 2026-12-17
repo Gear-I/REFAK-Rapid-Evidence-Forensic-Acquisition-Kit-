@@ -68,7 +68,12 @@ function Add-REFAKCustody {
 
 function Get-REFAKSystemDiskIndex {
   # Physical disk index(es) backing the running OS volume.
-  $sys = $env:SystemDrive
+  return @(Get-REFAKDiskIndex ($env:SystemDrive + '\'))
+}
+
+function Get-REFAKDiskIndex([string]$Path) {
+  # Physical disk index(es) backing the volume that holds Path (empty if unknown).
+  $sys = (Get-REFAKVolumeRoot $Path).TrimEnd('\')
   $idx = @()
   $ld = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$sys'" -ErrorAction SilentlyContinue
   if ($ld) {

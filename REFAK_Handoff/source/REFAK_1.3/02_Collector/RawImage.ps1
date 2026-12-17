@@ -60,6 +60,10 @@ function Get-SrcHash {
 }
 
 $probeLen = 0L; $ps0 = Open-Src ([ref]$probeLen); $ps0.Dispose()
+# Reject a destination on the disk being imaged BEFORE Preflight, whose write probe would otherwise touch it.
+if ($isDevice -and $Destination -match '^[A-Za-z]:\\' -and (Test-Path -LiteralPath $Destination -PathType Container)) {
+  if ((Get-REFAKDiskIndex $Destination) -contains $idx) { throw "Destination is on PhysicalDrive$idx, the disk being imaged. Choose separate evidence media." }
+}
 $pre = & (Join-Path $tk 'Preflight.ps1') -Destination $Destination -MinFreeBytes ([long]$probeLen + 256MB)
 if (-not $isDevice -and (Get-REFAKVolumeRoot $pre.Destination) -eq (Get-REFAKVolumeRoot $Source)) { Write-Warning 'Image destination is on the same volume as the source image file.' }
 

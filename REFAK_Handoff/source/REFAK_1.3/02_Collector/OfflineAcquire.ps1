@@ -21,6 +21,12 @@ $sysVol = ($env:SystemDrive + '\').ToUpperInvariant()
 if ($src.TrimEnd('\') -ieq $env:SystemDrive -or $src -ieq $sysVol) { throw 'Source is the running OS system volume. Offline acquisition targets non-running volumes only; use Mode 1 for live collection.' }
 if ((Get-REFAKVolumeRoot $src) -eq $sysVol -and -not $LabSource) { throw 'Source is on the workstation system volume. Use -LabSource only for synthetic lab trees.' }
 if (-not (Test-Path -LiteralPath (Join-Path $src 'Windows') -PathType Container)) { Write-Warning 'No Windows folder at source root; is this the correct volume?' }
+# Reject a destination on the source BEFORE Preflight, whose write probe would otherwise touch the evidence volume.
+if ($Destination -match '^[A-Za-z]:\\' -and (Test-Path -LiteralPath $Destination -PathType Container)) {
+  $d0 = (Get-Item -LiteralPath $Destination -Force).FullName
+  if (Test-REFAKPathInside $d0 $src) { throw 'Destination is inside the source. Choose separate evidence media.' }
+  if ((Get-REFAKVolumeRoot $d0) -eq (Get-REFAKVolumeRoot $src) -and -not $LabSource) { throw 'Destination is on the same volume as the source.' }
+}
 $pre = & (Join-Path $tk 'Preflight.ps1') -Destination $Destination
 if (Test-REFAKPathInside $pre.Destination $src) { throw 'Destination is inside the source. Choose separate evidence media.' }
 $sameVol = (Get-REFAKVolumeRoot $pre.Destination) -eq (Get-REFAKVolumeRoot $src)
@@ -41,8 +47,10 @@ $targets = @(
   @{Rel='Windows\System32\Tasks';Filter='*';Recurse=$true}
 )
 $users = Join-Path $src 'Users'
+$usersErr = @()
 if (Test-Path -LiteralPath $users -PathType Container) {
-  foreach ($u in @(Get-ChildItem -LiteralPath $users -Directory -Force -ErrorAction SilentlyContinue)) {
+  # An unreadable profile folder is recorded as Failed (not silently skipped): absent and unreadable are different.
+  foreach ($u in @(Get-ChildItem -LiteralPath $users -Directory -Force -ErrorAction SilentlyContinue -ErrorVariable usersErr)) {
     $rel = $u.FullName.Substring($src.TrimEnd('\').Length + 1)
     $targets += @{Rel=$rel;Filter='NTUSER.DAT';Recurse=$false}
     $targets += @{Rel=(Join-Path $rel 'AppData\Local\Microsoft\Windows');Filter='UsrClass.dat';Recurse=$false}
@@ -53,15 +61,27 @@ $root = New-REFAKCaseFolder -Destination $pre.Destination -CaseId $CaseId -Kind 
 Write-Host "Preserve case folder: $root"
 Write-REFAKLog $root ("REFAK {0} offline targeted acquisition started. Source={1} LabSource={2} SameVolume={3}" -f $script:REFAKVersion,$src,[bool]$LabSource,$sameVol)
 $start = [datetime]::UtcNow.ToString('o'); $journal = Join-Path $root 'artifacts.csv'; $n = 0; $rows = @(); $fatal = ''
+function Add-ListError([string]$rel,$errs) {
+  foreach ($e in @($errs)) {
+    $p = [string]$e.TargetObject; if ($p.StartsWith($src.TrimEnd('\'),[StringComparison]::OrdinalIgnoreCase)) { $p = $p.Substring($src.TrimEnd('\').Length).TrimStart('\') }
+    if (-not $p) { $p = $rel }
+    $r = [pscustomobject]@{Seq='';File='';SourcePath=$p;Status='Failed';Bytes='';SourceSHA256='';DestSHA256='';CreatedUTC='';ModifiedUTC='';AccessedUTC='';Detail=('Cannot list folder: ' + $e.Exception.Message);UTC=[datetime]::UtcNow.ToString('o')}
+    $r | Export-Csv -LiteralPath $journal -Append -NoTypeInformation -Encoding UTF8; $script:rows += $r
+    Write-REFAKLog $root ("Failed to list {0}: {1}" -f $p,$e.Exception.Message) 'WARN'
+  }
+}
 try {
+  Add-ListError 'Users' $usersErr
   foreach ($t in $targets) {
     $dir = Join-Path $src $t.Rel
     if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
       $r = [pscustomobject]@{Seq='';File='';SourcePath=(Join-Path $t.Rel $t.Filter);Status='NotFound';Bytes='';SourceSHA256='';DestSHA256='';CreatedUTC='';ModifiedUTC='';AccessedUTC='';Detail='Folder absent';UTC=[datetime]::UtcNow.ToString('o')}
       $r | Export-Csv -LiteralPath $journal -Append -NoTypeInformation -Encoding UTF8; $rows += $r; continue
     }
-    $files = @(Get-ChildItem -LiteralPath $dir -Filter $t.Filter -File -Force -Recurse:$t.Recurse -ErrorAction SilentlyContinue)
-    if (-not $files.Count) {
+    $listErr = @()
+    $files = @(Get-ChildItem -LiteralPath $dir -Filter $t.Filter -File -Force -Recurse:$t.Recurse -ErrorAction SilentlyContinue -ErrorVariable listErr)
+    if ($listErr.Count) { Add-ListError $t.Rel $listErr }
+    if (-not $files.Count -and -not $listErr.Count) {
       $r = [pscustomobject]@{Seq='';File='';SourcePath=(Join-Path $t.Rel $t.Filter);Status='NotFound';Bytes='';SourceSHA256='';DestSHA256='';CreatedUTC='';ModifiedUTC='';AccessedUTC='';Detail='No match';UTC=[datetime]::UtcNow.ToString('o')}
       $r | Export-Csv -LiteralPath $journal -Append -NoTypeInformation -Encoding UTF8; $rows += $r; continue
     }

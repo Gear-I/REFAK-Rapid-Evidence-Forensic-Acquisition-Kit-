@@ -27,8 +27,10 @@ AFTER
    <folder>.manifest-sha256.txt beside the folder). Exit 0 complete, 1 failure, 2 partial.
 6. Partial or failed: preserve the folder, report failed items from collection.csv / artifacts.csv, notify the
    incident lead. Never delete, edit or rerun into the same folder.
-7. Transfer the entire case folder plus its sidecar via approved channels. Complete chain_of_custody.csv
-   transfer columns and 04_SOP\ChainOfCustody.csv. Analyst verifies independently (option 6) and analyzes copies.
+7. Transfer the entire case folder plus its sidecar via approved channels. Do NOT edit anything inside the case
+   folder: chain_of_custody.csv there is sealed by SHA256.csv and editing it makes verification fail. Record each
+   transfer in a separate custody log OUTSIDE the case folder (a copy of 04_SOP\ChainOfCustody.csv kept with the
+   case folder, e.g. <folder>.custody.csv). Analyst verifies independently (option 6) and analyzes copies.
 
 STOP CONDITIONS
 Unclear authority, classification mismatch, volatile evidence priority, blocked execution, insufficient space,

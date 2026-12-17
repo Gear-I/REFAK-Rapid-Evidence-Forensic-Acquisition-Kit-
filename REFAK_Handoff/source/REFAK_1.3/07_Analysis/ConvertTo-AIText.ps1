@@ -39,8 +39,14 @@ if (Test-Path -LiteralPath $cj) {
   }
 }
 if (Test-Path -LiteralPath $aj) {
-  foreach ($r in @(Import-Csv -LiteralPath $aj | Where-Object { $_.Status -eq 'Acquired' -and $_.File -like '*.evtx' })) {
-    $inputs += [pscustomobject]@{File=$r.File;Channel=([IO.Path]::GetFileNameWithoutExtension($r.SourcePath) -replace '%4','/')}
+  foreach ($r in @(Import-Csv -LiteralPath $aj | Where-Object { $_.SourcePath -like '*.evtx' -or $_.SourcePath -like 'Windows\System32\winevt\Logs*' })) {
+    if ($r.Status -eq 'Acquired' -and $r.File -like '*.evtx') {
+      $inputs += [pscustomobject]@{File=$r.File;Channel=([IO.Path]::GetFileNameWithoutExtension($r.SourcePath) -replace '%4','/')}
+    } else {
+      # Failed, missing or unlistable event logs are reported, never dropped.
+      $chn = if ($r.SourcePath -like '*.evtx' -and $r.SourcePath -notlike '*`**') { [IO.Path]::GetFileNameWithoutExtension($r.SourcePath) -replace '%4','/' } else { "Event logs ($($r.SourcePath))" }
+      $notCollected += [pscustomobject]@{Channel=$chn;Reason=("{0}: {1}" -f $r.Status,$r.Detail)}
+    }
   }
 }
 
@@ -106,8 +112,15 @@ function Write-Chunked([string]$base,[System.Collections.Generic.List[string]]$h
 }
 # ---- Read every log once ----
 $sinceUtc = if ($PSBoundParameters.ContainsKey('Since')) { $Since.ToUniversalTime() } else { $null }
-$logStats = @(); $keyRecs = New-Object System.Collections.Generic.List[object]; $allLines = New-Object System.Collections.Generic.List[string]
-$keyTotals = @{}; $unreadable = @(); $selfCount = 0
+$logStats = @(); $keyBuf = @{}; $allLines = New-Object System.Collections.Generic.List[string]
+$keyTotals = @{}; $unreadable = @(); $selfCount = 0; $warn4104 = 0; $warn4104Path = 0
+# Keeps at most ~2x MaxPerEventId records per event ID while reading (memory stays bounded on huge logs);
+# totals are counted separately in $keyTotals.
+function Add-KeyRec([string]$k,$rec) {
+  if (-not $keyBuf.ContainsKey($k)) { $keyBuf[$k] = New-Object System.Collections.Generic.List[object] }
+  $l = $keyBuf[$k]; $l.Add($rec)
+  if ($l.Count -ge 2 * $MaxPerEventId) { $keep = @($l | Sort-Object Time -Descending | Select-Object -First $MaxPerEventId); $l.Clear(); $l.AddRange([object[]]$keep) }
+}
 $logons = @{}; $fails = @{}
 foreach ($in in $inputs) {
   $path = Join-Path $ef $in.File
@@ -129,8 +142,11 @@ foreach ($in in $inputs) {
             $k = "$ch|$($e.Id)"; $keyTotals[$k] = 1 + [int]$keyTotals[$k]
             $fields = Get-Fields $e
             $self = ($ch -like '*PowerShell*') -and ($fields.Text -match 'REFAK[^;]*\\(Technician|Preflight|Collect|Common|Inventory|OfflineAcquire|RawImage|Verify|Report|ConvertTo-AIText|Run-Tests|Run-ElevatedTests|New-SyntheticEvidence)\.ps1')
+            # Text match only, not proof of origin: any script can contain a REFAK path. Never used to suppress warnings.
             if ($self) { $selfCount++ }
-            $keyRecs.Add([pscustomobject]@{Time=$t;Channel=$ch;Id=[int]$e.Id;Desc=$(if($self){'[REFAK self] '}else{''}) + $catalog[[int]$e.Id];Provider=$e.ProviderName;Level=$levelName[[int]$e.Level];RecordId=$e.RecordId;Fields=$fields.Text;Key=$k})
+            $lvl = $levelName[[int]$e.Level]
+            if ($k -eq 'Microsoft-Windows-PowerShell/Operational|4104' -and $lvl -eq 'Warning') { $warn4104++; if ($self) { $warn4104Path++ } }
+            Add-KeyRec $k ([pscustomobject]@{Time=$t;Channel=$ch;Id=[int]$e.Id;Desc=$(if($self){'[mentions REFAK script path, unverified] '}else{''}) + $catalog[[int]$e.Id];Provider=$e.ProviderName;Level=$lvl;RecordId=$e.RecordId;Fields=$fields.Text;Key=$k})
             if ($ch -eq 'Security' -and $e.Id -eq 4624) {
               $m = $fields.Map; $lt = [string]$m['LogonType']; $g = '{0}\{1}|{2}|{3}|{4}' -f $m['TargetDomainName'],$m['TargetUserName'],$lt,$m['IpAddress'],$m['WorkstationName']
               if (-not $logons.ContainsKey($g)) { $logons[$g] = [pscustomobject]@{Account=('{0}\{1}' -f $m['TargetDomainName'],$m['TargetUserName']);Type=$(if($logonTypes[$lt]){"$lt $($logonTypes[$lt])"}else{$lt});Source=$m['IpAddress'];Workstation=$m['WorkstationName'];Count=0;First=$t;Last=$t} }
@@ -155,13 +171,13 @@ foreach ($in in $inputs) {
 }
 
 # ---- key_events: newest MaxPerEventId per ID, then sorted oldest -> newest ----
-$selected = @($keyRecs | Group-Object Key | ForEach-Object { $_.Group | Sort-Object Time -Descending | Select-Object -First $MaxPerEventId }) | Sort-Object Time, Channel, RecordId
+$selected = @($keyBuf.Values | ForEach-Object { $_ | Sort-Object Time -Descending | Select-Object -First $MaxPerEventId }) | Sort-Object Time, Channel, RecordId
 $keyLines = New-Object System.Collections.Generic.List[string]
 foreach ($r in $selected) { $keyLines.Add(('{0} | {1} | {2} {3} | {4} | {5} | rec {6} | {7}' -f $(if($r.Time){$r.Time.ToString('yyyy-MM-ddTHH:mm:ssZ')}else{'?'}),$r.Channel,$r.Id,$r.Desc,$r.Level,$r.Provider,$r.RecordId,$r.Fields)) }
 $hdr = New-Object System.Collections.Generic.List[string]
 $hdr.Add("# REFAK key events extract | case $($meta.Case) | host $($meta.Host) | source manifest SHA256 $srcManifestHash")
 $hdr.Add("# Format: UTC time | channel | event ID meaning | level | provider | record ID | event fields (name=value)")
-$hdr.Add("# Up to $MaxPerEventId newest events per event ID; totals are in SUMMARY.md. Values over $MaxFieldChars chars are truncated. [REFAK self] = event caused by REFAK's own scripts.")
+$hdr.Add("# Up to $MaxPerEventId newest events per event ID; totals are in SUMMARY.md. Values over $MaxFieldChars chars are truncated. [mentions REFAK script path, unverified] = event text contains a REFAK script path; a text match, not proof that REFAK caused it.")
 $keyFiles = Write-Chunked 'key_events' $hdr $keyLines
 $allFiles = @()
 if ($IncludeAllEvents) {
@@ -201,11 +217,10 @@ foreach ($rule in @(
   @{K=@('Security|4719');T='Audit policy changed'},
   @{K=@('Security|4625','Security|4740');T='Failed logons / lockouts'}
 )) { $tot = 0; foreach ($k in $rule.K) { $tot += [int]$keyTotals[$k] }; if ($tot) { $review += "- $($rule.T): $tot event(s)" } }
-$warn4104 = @($keyRecs | Where-Object { $_.Key -eq 'Microsoft-Windows-PowerShell/Operational|4104' -and $_.Level -eq 'Warning' -and $_.Desc -notlike '`[REFAK self`]*' }).Count
-if ($warn4104) { $review += "- PowerShell script blocks flagged by Windows as suspicious (4104 Warning, excluding REFAK's own): $warn4104" }
+if ($warn4104) { $review += "- PowerShell script blocks flagged by Windows as suspicious (4104 Warning): $warn4104 (of which $warn4104Path mention a REFAK script path; that text match does not prove origin)" }
 $rdp = @($logons.Values | Where-Object { $_.Type -like '10 *' }).Count
 if ($rdp) { $review += "- Remote Desktop logons (type 10): $rdp distinct account/source combination(s)" }
-if ($selfCount) { $review += "- Note: $selfCount PowerShell event(s) are REFAK's own collection scripts, tagged [REFAK self] in key_events. They are expected." }
+if ($selfCount) { $review += "- Note: $selfCount PowerShell event(s) mention a REFAK script path, tagged [mentions REFAK script path, unverified] in key_events. Many are likely REFAK's own collection, but a hostile script can contain the same text: review them like any other event." }
 $S.Add(''); $S.Add('## Items to review (counts only, not conclusions)'); $S.Add('')
 if ($review.Count) { $review | ForEach-Object { $S.Add($_) } } else { $S.Add('- None of the listed patterns found in the collected logs.') }
 if ($logons.Count) {
@@ -237,7 +252,7 @@ Please:
    and activity Windows does not log by default.
 5. Recommend next steps for a technician who is not a forensic specialist, and say when to escalate.
 
-Do not invent events. If something is not in the files, say so. Treat absence of evidence as inconclusive. Lines tagged [REFAK self] are the collection tool itself and are expected.
+Do not invent events. If something is not in the files, say so. Treat absence of evidence as inconclusive. Lines tagged [mentions REFAK script path, unverified] only contain the path of a REFAK script: often the collection tool itself, but this is a text match, not proof. Do not treat them as safe; judge them on their content.
 "@
 [IO.File]::WriteAllText((Join-Path $OutFolder 'PROMPT.txt'),$prompt,(New-Object Text.UTF8Encoding $false))
 

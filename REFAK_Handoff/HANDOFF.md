@@ -54,11 +54,15 @@ powershell -ExecutionPolicy Bypass -File .\source\REFAK_1.3\05_Test\Run-Elevated
 ```
 (`-KeepVhd` keeps the disposable disk afterwards.)
 
-Rebuild the release. **Warning:** `Build-Release.ps1` deletes `-Out` first, and the release-only files (`release/INDEX.md`, `release/docs/TEST_MATRIX.md`, `release/docs/TEST_RESULTS.md`, `release/results/`) are not in the source. Copy them aside, rebuild, copy them back, then re-hash:
+Rebuild the release. **Warning:** `Build-Release.ps1` deletes `-Out` first, and the release-only files (`release/INDEX.md`, `release/docs/TEST_MATRIX.md`, `release/docs/TEST_RESULTS.md`, `release/results/`) are not in the source. Copy them and the baseline zip aside, rebuild, copy the release-only files back, then re-hash. The script refuses a `-Baseline` or `-Source` inside `-Out`.
 ```powershell
-.\source\tools\Build-Release.ps1 -Source .\source\REFAK_1.3 -Baseline .\release\baseline\REFAK_Technician_v1.2.zip -Out .\release
+Copy-Item .\release\baseline\REFAK_Technician_v1.2.zip C:\refak_baseline_v1.2.zip
+.\source\tools\Build-Release.ps1 -Source .\source\REFAK_1.3 -Baseline C:\refak_baseline_v1.2.zip -Out .\release
 .\source\tools\Build-Release.ps1 -Out .\release -ManifestOnly
 ```
+Check the rebuilt baseline still has SHA-256 `A535AF0A…6819`.
+
+**Source is ahead of the release (revision 4).** Review fixes after the release build are in `source/` only; see the top entry of `source/REFAK_1.3/docs/CHANGELOG.md`. The zips and `RELEASE_SHA256.txt` in `release/` are still revision 3 and were left unchanged so their recorded test results stay accurate. Rebuild and re-run both test suites before sending a release with these fixes.
 
 ## Gotchas learned
 - PowerShell variable names are case-insensitive (`$K` and `$k` are the same variable).

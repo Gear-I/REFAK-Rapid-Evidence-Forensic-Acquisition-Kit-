@@ -5,8 +5,8 @@ param([Parameter(Mandatory)][string]$LabRoot,[Parameter(Mandatory)][string]$Resu
 $ErrorActionPreference = 'Continue'
 if (-not $Toolkit) { $Toolkit = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path) }
 $Toolkit = (Resolve-Path $Toolkit).Path
-if (Test-Path $LabRoot) { Remove-Item $LabRoot -Recurse -Force }
-New-Item -ItemType Directory -Force $LabRoot | Out-Null
+if (Test-Path $LabRoot) { Write-Host "LabRoot $LabRoot already exists. Use a new, empty path (nothing is deleted)." -ForegroundColor Red; exit 1 }
+New-Item -ItemType Directory $LabRoot | Out-Null
 $LabRoot = (Resolve-Path $LabRoot).Path
 $dest = Join-Path $LabRoot 'dest'; New-Item -ItemType Directory $dest | Out-Null
 $results = New-Object System.Collections.Generic.List[object]

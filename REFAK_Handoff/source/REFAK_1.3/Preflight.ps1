@@ -42,9 +42,12 @@ if ($Destination -notmatch '^[A-Za-z]:\\') {
   Add-Finding 'Destination free space' ($free -ge $MinFreeBytes) ("{0:N1} GiB free; floor {1:N1} GiB (floor only, not a capacity estimate)" -f ($free/1GB),($MinFreeBytes/1GB)) -Blocking
   $onSystem = (Get-REFAKVolumeRoot $destFull) -eq (($env:SystemDrive + '\').ToUpperInvariant())
   Add-Finding 'Destination off system volume' (-not $onSystem) $(if($onSystem){'Destination is on the host OS volume: writes alter the host disk. Prefer external evidence media.'}else{'External/other volume'})
+  # Write probe only when no blocking check has failed: a rejected destination is never written to.
+  $preBlock = @($findings | Where-Object Status -eq 'BLOCK')
   $probe = Join-Path $destFull ('.refak_write_probe_' + [guid]::NewGuid().ToString('N'))
-  try { [IO.File]::WriteAllText($probe,'probe'); Remove-Item -LiteralPath $probe -Force; Add-Finding 'Destination writable' $true 'Probe file written and removed' }
-  catch { Add-Finding 'Destination writable' $false $_.Exception.Message -Blocking }
+  if ($preBlock.Count) { Add-Finding 'Destination writable' $false 'Not probed: an earlier blocking check failed' }
+  else { try { [IO.File]::WriteAllText($probe,'probe'); Remove-Item -LiteralPath $probe -Force; Add-Finding 'Destination writable' $true 'Probe file written and removed' }
+  catch { Add-Finding 'Destination writable' $false $_.Exception.Message -Blocking } }
 }
 
 $blocking = @($findings | Where-Object Status -eq 'BLOCK')
