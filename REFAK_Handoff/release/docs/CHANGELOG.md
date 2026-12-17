@@ -1,5 +1,13 @@
 # REFAK version history
 
+## 1.3.0-dev, revision 6 (2026-12-17)
+Test-only change; no toolkit behaviour changed. Test results: `TEST_RESULTS.md` section 11.
+- T84 also fails if the bounded converter output contains an event ID that the unbounded output does not.
+- T85 no longer depends on the toolkit folder name or on the host's earlier PowerShell activity. Before the live
+  collection, the suite starts one `powershell.exe` child whose command line holds a unique REFAK-style script path
+  (text only; nothing is created or run at that path). Windows logs it as Windows PowerShell event 400, and T85
+  requires that event to be in the extract and tagged.
+
 ## 1.3.0-dev, revision 5 (2026-12-17)
 Test results: `TEST_RESULTS.md` section 10. No collector logic changed.
 - Documentation fix: offline acquisition copies the SAM, SECURITY and SYSTEM hives, which contain local account

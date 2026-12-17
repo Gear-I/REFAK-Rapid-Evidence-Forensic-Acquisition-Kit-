@@ -11,7 +11,7 @@ Read this first. It replaces the earlier conversation, which stayed on the other
 ## What's in this folder
 | Path | What |
 |---|---|
-| `release/` | The deliverable (revision 5). `INDEX.md` maps each deliverable. `RELEASE_SHA256.txt` covers all 21 files. |
+| `release/` | The deliverable (revision 6). `INDEX.md` maps each deliverable. `RELEASE_SHA256.txt` covers all 23 files. |
 | `release/REFAK_1.3_Portable.zip`, `REFAK_1.3_Local.zip` | The two editions (differ only in `EDITION.txt` and the menu default). |
 | `release/baseline/REFAK_Technician_v1.2.zip` | Rob's original, unchanged. SHA-256 `A535AF0A5FDFFB5E04D96B9982C3AF9A6E8EFB312412505BA43220A355E96819`. |
 | `release/docs/` | DEPLOYMENT, CHANGELOG, KNOWN_LIMITATIONS, BOOTABLE_FEASIBILITY, TEST_MATRIX, TEST_RESULTS. |
@@ -23,7 +23,7 @@ Read this first. It replaces the earlier conversation, which stayed on the other
 **Done and tested**
 - v1.2 tested: 7 defects found (D1 launcher blocked by default execution policy; D2 manifest lists its own hash file so Verify always fails; D3 wevtutil exit code lost; D4 no path-length check; D5 diagnostic stops at admin check; D6 no write probe; D7 mojibake in docs). All fixed in 1.3.
 - 1.3: menu `Technician.ps1` options 1–8: live logs, drive inventory, offline collection, read-only mount guidance, raw image, verify, report, and **8 = convert event logs to text for the AI tool** (`07_Analysis/ConvertTo-AIText.ps1`).
-- Non-admin suite `05_Test/Run-Tests.ps1`: **53/53** on both built editions (revision 5, including T80 to T86 for the revision-4 fixes); 46/46 on revisions 3 and 4.
+- Non-admin suite `05_Test/Run-Tests.ps1`: **53/53** on both built editions (revisions 5 and 6, including T80 to T86 for the revision-4 fixes); 46/46 on revisions 3 and 4.
 - Admin suite `05_Test/Run-ElevatedTests.ps1`: **8/8** (run 3) on the extracted revision-4 Portable zip, using a 256 MB disposable VHDX; earlier 8/8 on revision 2 (run 2). Run 1 found D8 (raw imaging of a device failed: FileStream bufferSize 0); fixed. The Local edition was not run elevated.
 - Converter: tested on a real admin collection of ~93,000 events: ~16 s, evidence unchanged, REFAK's own PowerShell events tagged (since revision 4 the tag reads `[mentions REFAK script path, unverified]`). (That output contains the user's account name and is deliberately not included here.)
 
@@ -61,7 +61,7 @@ Copy-Item .\release\baseline\REFAK_Technician_v1.2.zip C:\refak_baseline_v1.2.zi
 ```
 Check the rebuilt baseline still has SHA-256 `A535AF0A…6819`.
 
-**Release is revision 5 (rebuilt 2026-12-17).** Corrects the documentation about credential material (offline collection copies the SAM, SECURITY and SYSTEM hives, which hold password hashes) and adds tests T80 to T86 for the revision-4 fixes (top entry of the CHANGELOG). Non-elevated suite 53/53 on the source and on both extracted editions (`TEST_RESULTS.md` section 10); elevated suite 8/8 on the revision-4 Portable edition (section 9), not rerun on revision 5. Results in `release/results/v1.3r5_*`. `RELEASE_SHA256.txt` covers 21 files.
+**Release is revision 6 (rebuilt 2026-12-17).** Revision 6 changes only the test suite: T84 and T85 no longer depend on the host's logs or the toolkit folder name (`TEST_RESULTS.md` section 11; results in `release/results/v1.3r6_*`). Revision 5 before it: Corrects the documentation about credential material (offline collection copies the SAM, SECURITY and SYSTEM hives, which hold password hashes) and adds tests T80 to T86 for the revision-4 fixes (top entry of the CHANGELOG). Non-elevated suite 53/53 on the source and on both extracted editions (`TEST_RESULTS.md` section 10); elevated suite 8/8 on the revision-4 Portable edition (section 9), not rerun on revision 5. Results in `release/results/v1.3r5_*`. `RELEASE_SHA256.txt` now covers 23 files.
 
 ## Gotchas learned
 - PowerShell variable names are case-insensitive (`$K` and `$k` are the same variable).

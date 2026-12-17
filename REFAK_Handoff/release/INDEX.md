@@ -1,4 +1,4 @@
-# REFAK 1.3.0-dev release set, revision 5 (2026-12-17)
+# REFAK 1.3.0-dev release set, revision 6 (2026-12-17)
 
 | # | Deliverable | Location | Status |
 |---|---|---|---|
@@ -8,7 +8,7 @@
 | 4 | Bootable ISO prototype | `docs/BOOTABLE_FEASIBILITY.md` | **Not delivered**: no ISO tooling, hypervisor or elevation on the build host |
 | 5 | Deployment instructions, each mode | `docs/DEPLOYMENT.md` | Delivered |
 | 6 | Compatibility and functionality test matrix | `docs/TEST_MATRIX.md` | Delivered |
-| 7 | Documented runtime test results | `docs/TEST_RESULTS.md`, `results/*.csv` | Delivered: non-elevated 53/53 (both editions, revision 5), elevated 8/8 (run 3, revision 4 Portable; run 2, revision 2) |
+| 7 | Documented runtime test results | `docs/TEST_RESULTS.md`, `results/*.csv` | Delivered: non-elevated 53/53 (both editions, revision 6), elevated 8/8 (run 3, revision 4 Portable; run 2, revision 2) |
 | 8 | Known limitations and unresolved defects | `docs/KNOWN_LIMITATIONS.md` | Delivered |
 | 9 | Version history and change log | `docs/CHANGELOG.md` | Delivered |
 | 10 | SHA-256 release manifest | `RELEASE_SHA256.txt` (and `PACKAGE_SHA256.txt` inside each zip) | Delivered |

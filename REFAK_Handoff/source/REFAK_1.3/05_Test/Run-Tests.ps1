@@ -56,6 +56,11 @@ Add-R T09 Common 'Preflight: insufficient free space' 'Blocked' (Line $r.Out 'bl
 $n0 = Count-Dest
 $o = Invoke-Tech @('2','LAB001',$dest,'','AUTHORIZED')
 if (-not $isAdmin) { Add-R T10 Mode1 'Technician live collection, not elevated' 'Exit 1, stop message, no output' ("exit=$($o.Code) new=$((Count-Dest)-$n0) " + (Line $o.Out 'STOP')) ($o.Code -eq 1 -and (Count-Dest) -eq $n0 -and $o.Out -match 'elevated') }
+# Known input for T85: Windows logs this child's command line (Windows PowerShell event 400) before the live
+# collection below, so the collection holds an event with a REFAK script path whatever the toolkit folder is called.
+# The path is only text; nothing at that path is created or run.
+$t85Marker = 'REFAK_T85_' + [guid]::NewGuid().ToString('N')
+$null = & powershell.exe -NoProfile -Command "`$null = 'C:\$t85Marker\Technician.ps1'" 2>&1
 $n0 = Count-Dest
 $r = Invoke-Child "try { & '$Toolkit\02_Collector\Collect.ps1' -Destination '$dest' -CaseId LAB001 } catch { `$_.Exception.Message }"
 Add-R T11 Mode1 'Collect without -Authorized' 'Refused, no output' ("new=$((Count-Dest)-$n0) " + (Line $r.Out 'authoriz')) ($r.Out -match 'authorization required' -and (Count-Dest) -eq $n0)
@@ -244,16 +249,19 @@ if ($evt1) {
           @($must | Where-Object { $got.RK -notcontains $_ }).Count -eq 0
     if (-not $ok) { $bad++ }
   }
-  Add-R T84 Mode4 'Bounded per-ID buffers keep the newest N events' '-MaxPerEventId 2 selects the newest 2 distinct records per event ID, same as an unbounded run' ("records=$($full.Count) ids=$(@($full | Group-Object K).Count) mismatchedIds=$bad") ($full.Count -gt 0 -and $bad -eq 0)
-  # The suite's own earlier powershell.exe runs leave Windows PowerShell 400/800 events whose command line holds a
-  # REFAK script path, so the live collection always has events that must carry the tag.
-  $rx = 'REFAK[^;]*\\(Technician|Preflight|Collect|Common|Inventory|OfflineAcquire|RawImage|Verify|Report|ConvertTo-AIText|Run-Tests|Run-ElevatedTests|New-SyntheticEvidence)\.ps1'
+  $fullIds = @($full | ForEach-Object K | Select-Object -Unique)
+  $extraIds = @($n2 | ForEach-Object K | Select-Object -Unique | Where-Object { $fullIds -notcontains $_ }).Count
+  Add-R T84 Mode4 'Bounded per-ID buffers keep the newest N events' '-MaxPerEventId 2 selects the newest 2 distinct records per event ID, same as an unbounded run' ("records=$($full.Count) ids=$(@($full | Group-Object K).Count) mismatchedIds=$bad extraIds=$extraIds") ($full.Count -gt 0 -and $bad -eq 0 -and $extraIds -eq 0)
+  # The marker child started before the live collection guarantees at least one event that must carry the tag.
+  $rx ='REFAK[^;]*\\(Technician|Preflight|Collect|Common|Inventory|OfflineAcquire|RawImage|Verify|Report|ConvertTo-AIText|Run-Tests|Run-ElevatedTests|New-SyntheticEvidence)\.ps1'
   $tag = '[mentions REFAK script path, unverified]'
   $shouldTag = @($full | Where-Object { $_.Ch -like '*PowerShell*' -and $_.Fields -match $rx })
   $missing = @($shouldTag | Where-Object { -not $_.Desc.StartsWith($tag) }).Count
   $extra = @($full | Where-Object { $_.Desc.StartsWith($tag) -and -not ($_.Ch -like '*PowerShell*' -and $_.Fields -match $rx) }).Count
+  $markerRecs = @($full | Where-Object { $_.Fields -like "*$t85Marker*" })
+  $markerUntagged = @($markerRecs | Where-Object { -not $_.Desc.StartsWith($tag) }).Count
   $txt = (Get-Content (@(Get-ChildItem "$c84.full" -Filter 'key_events*.txt' | ForEach-Object FullName) + "$c84.full\SUMMARY.md","$c84.full\PROMPT.txt") -Raw -ErrorAction SilentlyContinue) -join "`n"
-  Add-R T85 Mode4 'REFAK path tag is marked unverified' 'Every key event with a REFAK script path tagged unverified, no other event tagged; no [REFAK self]; PROMPT says the tag is not proof' ("expectedTagged=$($shouldTag.Count) untagged=$missing wronglyTagged=$extra selfTag=$($txt -match 'REFAK self') notProof=$($txt -match 'not proof')") ($shouldTag.Count -gt 0 -and $missing -eq 0 -and $extra -eq 0 -and $txt -notmatch 'REFAK self' -and $txt -match 'not proof')
+  Add-R T85 Mode4 'REFAK path tag is marked unverified' 'Known marker event and every other key event with a REFAK script path tagged unverified, no other event tagged; no [REFAK self]; PROMPT says the tag is not proof' ("markerEvents=$($markerRecs.Count) markerUntagged=$markerUntagged expectedTagged=$($shouldTag.Count) untagged=$missing wronglyTagged=$extra selfTag=$($txt -match 'REFAK self') notProof=$($txt -match 'not proof')") ($markerRecs.Count -gt 0 -and $markerUntagged -eq 0 -and $shouldTag.Count -gt 0 -and $missing -eq 0 -and $extra -eq 0 -and $txt -notmatch 'REFAK self' -and $txt -match 'not proof')
 }
 
 $keep = Join-Path $LabRoot 'keep.txt'; 'keep' | Set-Content $keep
