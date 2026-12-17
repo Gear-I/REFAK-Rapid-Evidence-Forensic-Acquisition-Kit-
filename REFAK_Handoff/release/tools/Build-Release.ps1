@@ -12,6 +12,10 @@ function Write-Manifest([string]$dir,[string]$name,[string[]]$exclude) {
 }
 if (-not $ManifestOnly) {
   $Source = (Resolve-Path $Source).Path
+  $Baseline = (Resolve-Path $Baseline).Path
+  # -Out is deleted below: refuse inputs that live inside it (they would be destroyed before being read).
+  $outFull = [IO.Path]::GetFullPath($Out).TrimEnd('\') + '\'
+  foreach ($p in $Source,$Baseline) { if (($p.TrimEnd('\') + '\').StartsWith($outFull,[StringComparison]::OrdinalIgnoreCase)) { throw "Input $p is inside -Out $Out, which is deleted first. Copy it outside -Out." } }
   if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
   New-Item -ItemType Directory -Force $Out, "$Out\baseline", "$Out\docs", "$Out\results" | Out-Null
   $Out = (Resolve-Path $Out).Path

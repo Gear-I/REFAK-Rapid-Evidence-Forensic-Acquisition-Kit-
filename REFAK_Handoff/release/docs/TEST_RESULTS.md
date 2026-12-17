@@ -115,3 +115,33 @@ Name attribute for `.Name`; part-number formatting failure.
 
 Elevated suite not re-run on revision 3. Revision 3 changed only the Technician menu (option 8 added) and added files;
 the collectors, Verify and RawImage are byte-identical to revision 2.
+
+## 8. Revision 4: review fixes (see CHANGELOG revision 4)
+Rebuilt both editions from the revision-4 source. Each extracted package matched its own `PACKAGE_SHA256.txt`; the
+baseline zip is unchanged (A535AF0A...6819). Same host, non-elevated, synthetic data only. Editions were extracted to a
+short lab path so the result CSVs contain no user name.
+
+Non-elevated suite (`results/v1.3r4_*_nonelevated.csv`):
+
+| Run | Pass | Fail |
+|---|---|---|
+| Development tree (revision 4 source) | 46 | 0 |
+| Extracted `REFAK_1.3_Portable.zip` | 46 | 0 |
+| Extracted `REFAK_1.3_Local.zip` | 46 | 0 |
+
+Additional checks of the revision-4 fixes (ad-hoc script, synthetic data; on the development tree and on the extracted
+Portable edition, all PASS both times; not yet part of `Run-Tests.ps1`):
+
+| Check | Observed |
+|---|---|
+| Preflight with a blocking finding (free-space floor 1 PB) | No file created in the destination (file-system watcher); finding "Not probed" |
+| Offline acquisition, destination inside the source | Refused before Preflight; no file created in the source tree |
+| Offline acquisition, two folders denied list access (Prefetch, winevt\Logs) | 2 `Failed` rows "Cannot list folder", State Partial, folder still verifies |
+| Converter on that case | SUMMARY lists `Event logs (Windows\System32\winevt\Logs)` as not collected, with the reason |
+| Converter, `-MaxPerEventId 2` vs unbounded | Same newest 2 events for each of 21 event IDs; no `[REFAK self]` text; PROMPT says the path tag is not proof |
+| `Run-Tests.ps1` with an existing `-LabRoot` | Exit 1, existing files left in place |
+| `Build-Release.ps1` with `-Baseline` inside `-Out` | Refused, baseline left in place |
+
+**Not run on revision 4:** the elevated suite (`Run-ElevatedTests.ps1`). Revision 4 changed Preflight, OfflineAcquire and
+RawImage, so E01 to E08 from section 6 do not carry forward to this build. The new RawImage refusal of a destination on
+the disk being imaged needs elevation and a device and has not been exercised.

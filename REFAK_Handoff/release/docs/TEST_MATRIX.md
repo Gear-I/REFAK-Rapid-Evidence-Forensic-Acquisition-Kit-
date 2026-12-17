@@ -4,7 +4,8 @@ Legend: **VALIDATED** = passed an actual runtime test (test IDs given) · **FAIL
 **NOT TESTED** = no test yet · **N/I** = not implemented · **N/F** = not feasible in this environment
 
 Test host: Windows 11 Home build 26300, Windows PowerShell 5.1.26100 x64, NTFS fixed disks. Non-elevated suite plus elevated runs 1 (6/8) and 2 (8/8).
-Non-elevated suite (46 tests in revision 3) passes on the development tree, the extracted Portable zip and the extracted Local zip.
+Non-elevated suite (46 tests) passes on the development tree, the extracted Portable zip and the extracted Local zip, in revision 3 and again in revision 4 (TEST_RESULTS.md section 8).
+**Elevated rows (E-tests) were last run on revision 2.** Revision 4 changed Preflight, OfflineAcquire and RawImage, so those rows are not re-confirmed for the current build.
 
 ## Compatibility
 | Item | Status | Evidence |
