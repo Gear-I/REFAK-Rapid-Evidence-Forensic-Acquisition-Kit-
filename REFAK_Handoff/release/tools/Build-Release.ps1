@@ -12,7 +12,15 @@ function Write-Manifest([string]$dir,[string]$name,[string[]]$exclude) {
 }
 if (-not $ManifestOnly) {
   $Source = (Resolve-Path $Source).Path
-  if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
+  $Baseline = (Resolve-Path $Baseline).Path
+  # -Out is deleted below: refuse inputs that live inside it (they would be destroyed before being read).
+  # Resolve -Out with PowerShell's own resolver (relative to the current PowerShell location, not the process
+  # folder) and use that same absolute path for the check and for the deletion.
+  $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out).TrimEnd('\')
+  if ($Out -notmatch '^[A-Za-z]:\\.+' ) { throw "-Out must be a folder below a drive root, not '$Out' (it is deleted first)." }
+  $outFull = $Out + '\'
+  foreach ($p in $Source,$Baseline) { if (($p.TrimEnd('\') + '\').StartsWith($outFull,[StringComparison]::OrdinalIgnoreCase)) { throw "Input $p is inside -Out $Out, which is deleted first. Copy it outside -Out." } }
+  if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
   New-Item -ItemType Directory -Force $Out, "$Out\baseline", "$Out\docs", "$Out\results" | Out-Null
   $Out = (Resolve-Path $Out).Path
   $stage = Join-Path $env:TEMP ('refak_build_' + [guid]::NewGuid().ToString('N'))

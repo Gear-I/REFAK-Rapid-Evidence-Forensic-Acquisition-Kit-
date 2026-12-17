@@ -3,8 +3,9 @@
 Legend: **VALIDATED** = passed an actual runtime test (test IDs given) · **FAILED** · **NOT RUN** = test exists, not executed ·
 **NOT TESTED** = no test yet · **N/I** = not implemented · **N/F** = not feasible in this environment
 
-Test host: Windows 11 Home build 26300, Windows PowerShell 5.1.26100 x64, NTFS fixed disks. Non-elevated suite plus elevated runs 1 (6/8) and 2 (8/8).
-Non-elevated suite (46 tests in revision 3) passes on the development tree, the extracted Portable zip and the extracted Local zip.
+Test host: Windows 11 Home build 26300, Windows PowerShell 5.1.26100 x64, NTFS fixed disks. Non-elevated suite plus elevated runs 1 (6/8), 2 (8/8) and 3 (8/8, revision 4).
+Non-elevated suite (46 tests) passes on the development tree, the extracted Portable zip and the extracted Local zip, in revision 3 and again in revision 4 (TEST_RESULTS.md section 8).
+Elevated suite: 8/8 on revision 2 (run 2) and again 8/8 on the extracted revision-4 Portable zip (run 3, TEST_RESULTS.md section 9). The Local edition was not run elevated.
 
 ## Compatibility
 | Item | Status | Evidence |
@@ -15,7 +16,7 @@ Non-elevated suite (46 tests in revision 3) passes on the development tree, the 
 | Lab launcher (process-scope Bypass) | VALIDATED | T03 |
 | Signed scripts (AllSigned/RemoteSigned) | NOT TESTED | - |
 | Run from removable USB (FAT32/exFAT) | NOT TESTED | run from fixed NTFS only |
-| Elevated session | VALIDATED (8/8, run 2) | E01 to E08 |
+| Elevated session | VALIDATED (8/8, run 2, revision 2; 8/8, run 3, revision 4 Portable) | E01 to E08 |
 | UEFI / legacy BIOS / Secure Boot | N/F | BOOTABLE_FEASIBILITY.md |
 
 ## Functionality by mode
@@ -34,7 +35,7 @@ Non-elevated suite (46 tests in revision 3) passes on the development tree, the 
 | Read-only access to offline volume (software) | n/a | VALIDATED: synthetic tree, plus read-only-attached NTFS VHDX (writes rejected, hash unchanged) | N/F | n/a | T22; E04, E06, E08 |
 | Targeted artifact acquisition | n/a | VALIDATED (synthetic tree + read-only NTFS volume) | N/F | n/a | T21, T26 |
 | Raw image, image-file source | n/a | VALIDATED | N/F | n/a | T27 |
-| Raw image, physical device source | n/a | VALIDATED on attached virtual disk (run 2, after D8 fix); real external disk not tested | N/F | n/a | E07 |
+| Raw image, physical device source | n/a | VALIDATED on attached virtual disk (run 2, after D8 fix; run 3, revision 4); real external disk not tested; refusal of a destination on the imaged disk not exercised | N/F | n/a | E07 |
 | E01 imaging | n/a | N/I (FTK procedure) | N/I | n/a | - |
 | Pre/post-acquisition source hashes | n/a | VALIDATED (file source; VHDX before/after E08) | N/F | n/a | T27, T22 |
 | Prevent writable auto-mount of evidence | n/a | n/a | N/F (design only) | n/a | - |

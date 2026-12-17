@@ -1,5 +1,21 @@
 # REFAK version history
 
+## 1.3.0-dev, revision 4 (2026-12-17)
+Review fixes. Test results: `TEST_RESULTS.md` section 8. The elevated suite has not been run on revision 4.
+- Preflight skips its write probe once a blocking check has failed. Offline acquisition rejects a destination
+  inside, or on the same volume as, the source before Preflight runs; raw imaging rejects a destination on the
+  physical disk being imaged before Preflight runs. A rejected destination is no longer written to.
+- Offline acquisition records folders it cannot list (access denied etc.) as `Failed` rows in `artifacts.csv`,
+  so the case becomes `Partial` instead of `Complete`. Unreadable is no longer reported as absent.
+- Converter: the `[REFAK self]` tag is now `[mentions REFAK script path, unverified]`. It is a text match, not
+  proof of origin, and no longer removes events from the suspicious 4104 count or tells the AI they are expected.
+- Converter: failed, missing or unlistable event logs in offline cases are listed under "Logs NOT available".
+- Converter: keeps at most about 2 x `-MaxPerEventId` records per event ID while reading (bounded memory).
+- READ_FIRST: custody transfers go in a separate log outside the case folder; editing the sealed
+  `chain_of_custody.csv` broke verification.
+- `Run-Tests.ps1` refuses an existing `-LabRoot` instead of deleting it.
+- `Build-Release.ps1` refuses a `-Baseline` or `-Source` inside `-Out` (it deletes `-Out` first).
+
 ## 1.3.0-dev, revision 3 (2026-12-17)
 - New `07_Analysis/ConvertTo-AIText.ps1` and Technician option 8: convert a verified evidence folder's .evtx logs into
   plain text for an organization-approved AI tool. Output is `SUMMARY.md` (logs read and how far back each reaches,

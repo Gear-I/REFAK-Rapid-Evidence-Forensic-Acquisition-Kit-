@@ -1,7 +1,7 @@
 # REFAK version history
 
-## 1.3.0-dev, revision 4 (2026-12-17) - source only, not yet in a release build
-Review fixes. The release zips in `release/` are still revision 3.
+## 1.3.0-dev, revision 4 (2026-12-17)
+Review fixes. Test results: `TEST_RESULTS.md` section 8. The elevated suite has not been run on revision 4.
 - Preflight skips its write probe once a blocking check has failed. Offline acquisition rejects a destination
   inside, or on the same volume as, the source before Preflight runs; raw imaging rejects a destination on the
   physical disk being imaged before Preflight runs. A rejected destination is no longer written to.

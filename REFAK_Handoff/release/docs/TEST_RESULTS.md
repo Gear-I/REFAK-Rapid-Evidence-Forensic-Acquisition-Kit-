@@ -115,3 +115,52 @@ Name attribute for `.Name`; part-number formatting failure.
 
 Elevated suite not re-run on revision 3. Revision 3 changed only the Technician menu (option 8 added) and added files;
 the collectors, Verify and RawImage are byte-identical to revision 2.
+
+## 8. Revision 4: review fixes (see CHANGELOG revision 4)
+Rebuilt both editions from the revision-4 source. Each extracted package matched its own `PACKAGE_SHA256.txt`; the
+baseline zip is unchanged (A535AF0A...6819). Same host, non-elevated, synthetic data only. Editions were extracted to a
+short lab path so the result CSVs contain no user name.
+
+Non-elevated suite (`results/v1.3r4_*_nonelevated.csv`):
+
+| Run | Pass | Fail |
+|---|---|---|
+| Development tree (revision 4 source) | 46 | 0 |
+| Extracted `REFAK_1.3_Portable.zip` | 46 | 0 |
+| Extracted `REFAK_1.3_Local.zip` | 46 | 0 |
+
+Additional checks of the revision-4 fixes (ad-hoc script, synthetic data; on the development tree and on the extracted
+Portable edition, all PASS both times; not yet part of `Run-Tests.ps1`):
+
+| Check | Observed |
+|---|---|
+| Preflight with a blocking finding (free-space floor 1 PB) | No file created in the destination (file-system watcher); finding "Not probed" |
+| Offline acquisition, destination inside the source | Refused before Preflight; no file created in the source tree |
+| Offline acquisition, two folders denied list access (Prefetch, winevt\Logs) | 2 `Failed` rows "Cannot list folder", State Partial, folder still verifies |
+| Converter on that case | SUMMARY lists `Event logs (Windows\System32\winevt\Logs)` as not collected, with the reason |
+| Converter, `-MaxPerEventId 2` vs unbounded | Same newest 2 events for each of 21 event IDs; no `[REFAK self]` text; PROMPT says the path tag is not proof |
+| `Run-Tests.ps1` with an existing `-LabRoot` | Exit 1, existing files left in place |
+| `Build-Release.ps1` with `-Baseline` inside `-Out` | Refused, baseline left in place |
+
+The elevated suite on revision 4 is in section 9.
+
+## 9. Elevated suite, run 3 (revision 4 Portable build; the user ran it from an elevated prompt)
+Raw CSV: `results/v1.3r4_Portable_elevated.csv` (copied unchanged; SHA-256 8E5469E8...FEEA0). **8 PASS, 0 FAIL.**
+Build under test: the extracted `REFAK_1.3_Portable.zip` from this release. Its `PACKAGE_SHA256.txt` is identical to the one
+in the zip and all 29 files matched it, with no extra files, checked after the run.
+
+| Id | Result | Observed |
+|---|---|---|
+| E01 | PASS | 13/14 exported incl. Security; Sysmon absent; State Partial; verifies; ~5 s |
+| E02 | PASS | Technician option 2 elevated: exit 2 (Partial, Sysmon absent), manifest hash displayed |
+| E03 | PASS | Disposable VHDX, File Backed Virtual, 268,435,456 bytes, RAW |
+| E04 | PASS | Read-only attach as D:, write rejected |
+| E05 | PASS | Inventory: Disk 2 = CANDIDATE, volume D: |
+| E06 | PASS | 16 acquired, 0 failed from read-only NTFS volume, personal file excluded, State Complete, verifies |
+| E07 | PASS | Raw image of the attached disk: 268,435,456 bytes; pre = post = image = B7868366...7012; State Complete |
+| E08 | PASS | VHDX SHA-256 383A9F9A...5E3F identical before read-only attach and after E04 to E07 |
+
+E06 and E07 ran the revision-4 checks that come before Preflight (destination not on the source volume, not on the imaged
+disk) and passed them with a valid destination. **Not exercised:** the refusal paths of those checks with a real
+volume or device (a destination on the evidence volume or on the disk being imaged). The Local edition was not run elevated.
+Lab residue left by the suite: C:\lab_elev_r4 (exported host event logs, synthetic files, case folders); the VHDX was deleted.
