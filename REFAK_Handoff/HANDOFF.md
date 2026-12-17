@@ -18,7 +18,6 @@ Read this first. It replaces the earlier conversation, which stayed on the other
 | `release/results/` | Raw test result CSVs. |
 | `source/REFAK_1.3/` | Editable source of 1.3 (build input). |
 | `source/tools/Build-Release.ps1` | Builds both editions and the release manifest. |
-| `MESSAGE_TO_ROB.md` | Email draft to Rob. **Not sent.** |
 
 ## Status
 **Done and tested**
@@ -34,7 +33,7 @@ Read this first. It replaces the earlier conversation, which stayed on the other
 - Not tested: real external evidence disk, running from a physical USB stick, hardware write blocker, other Windows builds, quality of the AI tool's verdicts. All write protection is software-only.
 - Revision-4 refusal paths not exercised with a real volume or device: a destination on the evidence volume (offline acquisition) or on the disk being imaged (raw imaging).
 
-**Waiting on Rob** (in the message)
+**Waiting on Rob** (the email draft to Rob is kept outside the repository and has not been sent)
 1. Execution policy: sign the scripts, or approve `START_HERE_LAB.cmd` (process-scope Bypass)?
 2. Remove the lab-only switches (`-AllowNonAdmin`, `-LabSource`) from a release build?
 
