@@ -71,8 +71,9 @@ E:\REFAK_1.3\START_HERE.cmd
 Windows 11 blocks all scripts by default (execution policy `Restricted`). If the launcher says scripts are disabled, stop
 and use the option your organization has approved:
 
-- **Signed scripts** (recommended for release): sign the `.ps1` files with your organization's code-signing certificate.
-  This package is not signed.
+- **Signed scripts** (recommended for release): on hosts already using an organization-approved `AllSigned` or
+  `RemoteSigned` policy, sign the `.ps1` files with your organization's code-signing certificate. Signing alone does not
+  allow scripts under `Restricted`. This package is not signed.
 - **Lab launcher** `START_HERE_LAB.cmd`: bypasses the policy for that one PowerShell process only. It does not change the
   machine setting, and Group Policy still overrides it. Use it only where approved.
 
@@ -81,13 +82,14 @@ REFAK never changes the execution policy or turns off security controls. Do not 
 ## 3. The menu
 
 Always run **1 (Diagnostic)** first and fix every `BLOCK` finding before collecting.
+The menu closes after each choice: start `START_HERE.cmd` again for the next step.
 
 | Option | What it does | Use it |
 |---|---|---|
 | 1 | Diagnostic: checks PowerShell, Windows build, elevation, destination, free space, path length. Collects nothing; only writes and deletes a small test file in the destination | Before every collection |
 | 2 | Live event log collection from **this** PC (Priority profile; AllEnabled only if specifically authorized) | On the affected PC, elevated |
 | 3 | Lists storage devices. `SYSTEM` = this PC's own OS disk, never an evidence source. `CANDIDATE` = possible evidence | Before options 4 and 5 |
-| 4 | Targeted acquisition from an **offline** Windows volume: registry hives, event logs, Prefetch, Amcache, SRUM, scheduled tasks, NTUSER.DAT, UsrClass.dat. No user documents, browser data or credential stores | On a forensic workstation, with the evidence mounted read-only or behind a write blocker |
+| 4 | Targeted acquisition from an **offline** Windows volume: system registry hives (SAM, SECURITY, SOFTWARE, SYSTEM, DEFAULT), event logs, Prefetch, Amcache, SRUM, scheduled tasks, NTUSER.DAT, UsrClass.dat. **SAM, SECURITY and SYSTEM together contain local account password hashes and other secrets**; handle the case folder accordingly. No user documents or browser data | On a forensic workstation, with the evidence mounted read-only or behind a write blocker |
 | 5 | Raw (dd-style) image of a disk (`\\.\PhysicalDriveN`, elevated) or an image file, with hashes before, during and after. Needs free space equal to the source size. No E01 output | On a forensic workstation |
 | 6 | Verifies an evidence folder against its `SHA256.csv`: any changed, missing or extra file fails | After transfer, before analysis |
 | 7 | Writes a report, `<folder>.report.txt`, beside the evidence folder | Analysis workstation |
@@ -104,7 +106,7 @@ the incident lead. Option 5 also asks you to type the source again exactly.
 1. Record the case ID, device, its state and the time. Do not reboot, log off, clear logs or change network containment.
    If memory capture is needed, stop and ask the incident lead first: REFAK does not capture memory.
 2. Plug in the REFAK USB stick and, ideally, a second drive for evidence.
-3. Elevated Command Prompt, `START_HERE.cmd`, option 1, then option 2.
+3. Elevated Command Prompt, `START_HERE.cmd`, option 1. When it ends, run `START_HERE.cmd` again and choose option 2.
 4. Record the evidence folder path, the State and the manifest SHA-256 shown on screen.
 
 Running any live tool changes the PC a little (for example new PowerShell log entries and Prefetch files). These changes
@@ -114,12 +116,12 @@ are listed in `docs/DEPLOYMENT.md`.
 1. Attach the evidence disk behind a hardware write blocker, or mount a disk image read-only:
    `Mount-DiskImage -ImagePath <file> -Access ReadOnly`.
 2. Option 3: find the evidence disk by model, serial and size. Never use a disk marked `SYSTEM`.
-3. Option 4 for selected artifacts (give the volume root, for example `G:\`), or option 5 for a full raw image.
+3. Start `START_HERE.cmd` again: option 4 for selected artifacts (give the volume root, for example `G:\`), or option 5 for a full raw image.
    For E01 images use FTK Imager as described in `01_FTK/Preparation.md`.
 
 **Analysis (Local edition, Mode 4)**
 1. Option 6 to verify the evidence folder you received.
-2. Option 7 for a report, option 8 for an AI-review text extract. Work on copies only.
+2. Start `START_HERE.cmd` again for option 7 (report), and again for option 8 (AI-review text extract). Work on copies only.
 
 The bootable USB mode (Mode 3) is not built yet; see `docs/BOOTABLE_FEASIBILITY.md`.
 
@@ -176,7 +178,8 @@ process started with `powershell -ExecutionPolicy Bypass` where that is approved
 
 ```powershell
 .\Preflight.ps1                    -Destination D:\Evidence -Diagnostic
-.\02_Collector\Collect.ps1         -Destination D:\Evidence -CaseId CASE01 -Authorized [-Profile AllEnabled]
+.\02_Collector\Collect.ps1         -Destination D:\Evidence -CaseId CASE01 -Authorized
+.\02_Collector\Collect.ps1         -Destination D:\Evidence -CaseId CASE01 -Authorized -Profile AllEnabled   # only if specifically authorized
 .\02_Collector\Inventory.ps1
 .\02_Collector\OfflineAcquire.ps1  -SourceRoot G:\ -Destination D:\Evidence -CaseId CASE01 -Authorized
 .\02_Collector\RawImage.ps1        -Source \\.\PhysicalDrive2 -Destination D:\Evidence -CaseId CASE01 -Authorized
