@@ -11,7 +11,7 @@ Read this first. It replaces the earlier conversation, which stayed on the other
 ## What's in this folder
 | Path | What |
 |---|---|
-| `release/` | The deliverable (revision 4). `INDEX.md` maps each deliverable. `RELEASE_SHA256.txt` covers all 18 files. |
+| `release/` | The deliverable (revision 4). `INDEX.md` maps each deliverable. `RELEASE_SHA256.txt` covers all 19 files. |
 | `release/REFAK_1.3_Portable.zip`, `REFAK_1.3_Local.zip` | The two editions (differ only in `EDITION.txt` and the menu default). |
 | `release/baseline/REFAK_Technician_v1.2.zip` | Rob's original, unchanged. SHA-256 `A535AF0A5FDFFB5E04D96B9982C3AF9A6E8EFB312412505BA43220A355E96819`. |
 | `release/docs/` | DEPLOYMENT, CHANGELOG, KNOWN_LIMITATIONS, BOOTABLE_FEASIBILITY, TEST_MATRIX, TEST_RESULTS. |
@@ -25,14 +25,14 @@ Read this first. It replaces the earlier conversation, which stayed on the other
 - v1.2 tested: 7 defects found (D1 launcher blocked by default execution policy; D2 manifest lists its own hash file so Verify always fails; D3 wevtutil exit code lost; D4 no path-length check; D5 diagnostic stops at admin check; D6 no write probe; D7 mojibake in docs). All fixed in 1.3.
 - 1.3: menu `Technician.ps1` options 1–8: live logs, drive inventory, offline collection, read-only mount guidance, raw image, verify, report, and **8 = convert event logs to text for the AI tool** (`07_Analysis/ConvertTo-AIText.ps1`).
 - Non-admin suite `05_Test/Run-Tests.ps1`: **46/46** on both built editions (revision 3, and again on revision 4).
-- Admin suite `05_Test/Run-ElevatedTests.ps1`: **8/8** (run 2) using a 256 MB disposable VHDX, on revision 2. Run 1 found D8 (raw imaging of a device failed: FileStream bufferSize 0); fixed. Revision 4 changed Preflight, OfflineAcquire and RawImage, so these results do not cover the current build.
+- Admin suite `05_Test/Run-ElevatedTests.ps1`: **8/8** (run 3) on the extracted revision-4 Portable zip, using a 256 MB disposable VHDX; earlier 8/8 on revision 2 (run 2). Run 1 found D8 (raw imaging of a device failed: FileStream bufferSize 0); fixed. The Local edition was not run elevated.
 - Converter: tested on a real admin collection of ~93,000 events: ~16 s, evidence unchanged, REFAK's own PowerShell events tagged `[REFAK self]`. (That output contains the user's account name and is deliberately not included here.)
 
 **Not done / not validated**
 - Bootable ISO (mode 3): not built – no Hyper-V, VirtualBox or oscdimg on the test PC. A WinPE design is in `BOOTABLE_FEASIBILITY.md`.
 - E01 output: not implemented (FTK Imager procedure covers it).
 - Not tested: real external evidence disk, running from a physical USB stick, hardware write blocker, other Windows builds, quality of the AI tool's verdicts. All write protection is software-only.
-- Admin suite not re-run on revision 3 or 4.
+- Revision-4 refusal paths not exercised with a real volume or device: a destination on the evidence volume (offline acquisition) or on the disk being imaged (raw imaging).
 
 **Waiting on Rob** (in the message)
 1. Execution policy: sign the scripts, or approve `START_HERE_LAB.cmd` (process-scope Bypass)?
@@ -62,7 +62,7 @@ Copy-Item .\release\baseline\REFAK_Technician_v1.2.zip C:\refak_baseline_v1.2.zi
 ```
 Check the rebuilt baseline still has SHA-256 `A535AF0A…6819`.
 
-**Release is revision 4 (rebuilt 2026-12-17).** Includes the review fixes (top entry of the CHANGELOG). Non-elevated suite 46/46 on the source and on both extracted editions (`release/results/v1.3r4_*`, `TEST_RESULTS.md` section 8). **The elevated suite has not been run on revision 4**; it needs an elevated prompt (see "How to work on it"). `RELEASE_SHA256.txt` now covers 18 files. The revision-3 result CSVs are kept as history and still contain the test PC's user name; the revision-4 CSVs do not.
+**Release is revision 4 (rebuilt 2026-12-17).** Includes the review fixes (top entry of the CHANGELOG). Non-elevated suite 46/46 on the source and on both extracted editions (`TEST_RESULTS.md` section 8); elevated suite 8/8 on the extracted Portable edition (section 9). Results in `release/results/v1.3r4_*`. `RELEASE_SHA256.txt` now covers 19 files. The revision-3 result CSVs are kept as history and still contain the test PC's user name; the revision-4 CSVs do not.
 
 ## Gotchas learned
 - PowerShell variable names are case-insensitive (`$K` and `$k` are the same variable).
