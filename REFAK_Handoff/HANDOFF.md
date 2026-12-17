@@ -1,0 +1,68 @@
+# REFAK 1.3 – handoff notes (2026-12-17)
+
+Read this first. It replaces the earlier conversation, which stayed on the other PC.
+
+## Background
+- Rob (a friend) built REFAK v1.2: a PowerShell toolkit a basic desktop-support tech runs from USB on a Windows PC isolated after a suspected compromise. Collected data goes to his organization's internal, approved AI tool to judge whether the PC was compromised. Next steps on his side: customer-support techs test it, then government approval if needed.
+- The task was a spec to expand REFAK to four deployment modes (1 portable USB, 2 forensic workstation, 3 bootable USB, 4 local workstation), with hashing, logging, chain of custody, error handling, partial-acquisition reporting, verification, warnings, plus deliverables (editions, ISO if feasible, deployment docs, test matrix, results, limitations, changelog, SHA-256 manifest).
+- Rules from the spec: synthetic lab data and disposable virtual disks only; never acquire personal files from the host; don't modify physical disks, partitions, firmware or security settings without explicit authorization; keep the v1.2 package unchanged as a baseline; never call anything validated without actual test results; distinguish software read-only controls from validated hardware write protection.
+- The user asked: never mention PALADIN in anything for Rob.
+
+## What's in this folder
+| Path | What |
+|---|---|
+| `release/` | The deliverable. `INDEX.md` maps each deliverable. `RELEASE_SHA256.txt` covers all 16 files. |
+| `release/REFAK_1.3_Portable.zip`, `REFAK_1.3_Local.zip` | The two editions (differ only in `EDITION.txt` and the menu default). |
+| `release/baseline/REFAK_Technician_v1.2.zip` | Rob's original, unchanged. SHA-256 `A535AF0A5FDFFB5E04D96B9982C3AF9A6E8EFB312412505BA43220A355E96819`. |
+| `release/docs/` | DEPLOYMENT, CHANGELOG, KNOWN_LIMITATIONS, BOOTABLE_FEASIBILITY, TEST_MATRIX, TEST_RESULTS. |
+| `release/results/` | Raw test result CSVs. |
+| `source/REFAK_1.3/` | Editable source of 1.3 (build input). |
+| `source/tools/Build-Release.ps1` | Builds both editions and the release manifest. |
+| `MESSAGE_TO_ROB.md` | Email draft to Rob. **Not sent.** |
+
+## Status
+**Done and tested**
+- v1.2 tested: 7 defects found (D1 launcher blocked by default execution policy; D2 manifest lists its own hash file so Verify always fails; D3 wevtutil exit code lost; D4 no path-length check; D5 diagnostic stops at admin check; D6 no write probe; D7 mojibake in docs). All fixed in 1.3.
+- 1.3: menu `Technician.ps1` options 1–8: live logs, drive inventory, offline collection, read-only mount guidance, raw image, verify, report, and **8 = convert event logs to text for the AI tool** (`07_Analysis/ConvertTo-AIText.ps1`).
+- Non-admin suite `05_Test/Run-Tests.ps1`: **46/46** on both built editions.
+- Admin suite `05_Test/Run-ElevatedTests.ps1`: **8/8** (run 2) using a 256 MB disposable VHDX. Run 1 found D8 (raw imaging of a device failed: FileStream bufferSize 0); fixed. These ran on the build *before* option 8 was added; collectors, Verify and RawImage are byte-identical since.
+- Converter: tested on a real admin collection of ~93,000 events: ~16 s, evidence unchanged, REFAK's own PowerShell events tagged `[REFAK self]`. (That output contains the user's account name and is deliberately not included here.)
+
+**Not done / not validated**
+- Bootable ISO (mode 3): not built – no Hyper-V, VirtualBox or oscdimg on the test PC. A WinPE design is in `BOOTABLE_FEASIBILITY.md`.
+- E01 output: not implemented (FTK Imager procedure covers it).
+- Not tested: real external evidence disk, running from a physical USB stick, hardware write blocker, other Windows builds, quality of the AI tool's verdicts. All write protection is software-only.
+- Admin suite not re-run on the option-8 build.
+
+**Waiting on Rob** (in the message)
+1. Execution policy: sign the scripts, or approve `START_HERE_LAB.cmd` (process-scope Bypass)?
+2. Remove the lab-only switches (`-AllowNonAdmin`, `-LabSource`) from a release build?
+
+**Note before sending anything to Rob:** some result CSVs in `release/results/` contain local file paths that include the Windows user name of the test PC. Scrub them and rebuild the manifest if that matters.
+
+## How to work on it
+Windows PowerShell 5.1. Downloaded files carry Mark-of-the-Web; if scripts are blocked, run `Get-ChildItem -Recurse | Unblock-File` on this folder first.
+
+Run the non-admin tests (needs a new, empty lab folder with a short path, e.g. `C:\lab1`):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\source\REFAK_1.3\05_Test\Run-Tests.ps1 -LabRoot C:\lab1 -ResultsCsv C:\lab1_results.csv
+```
+(`-Toolkit <folder>` tests an extracted edition instead of the source; it defaults to the folder above `05_Test`.)
+Run the admin tests (elevated PowerShell; creates and deletes a disposable VHDX in the lab folder):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\source\REFAK_1.3\05_Test\Run-ElevatedTests.ps1 -LabRoot C:\lab2 -ResultsCsv C:\lab2_results.csv
+```
+(`-KeepVhd` keeps the disposable disk afterwards.)
+
+Rebuild the release. **Warning:** `Build-Release.ps1` deletes `-Out` first, and the release-only files (`release/INDEX.md`, `release/docs/TEST_MATRIX.md`, `release/docs/TEST_RESULTS.md`, `release/results/`) are not in the source. Copy them aside, rebuild, copy them back, then re-hash:
+```powershell
+.\source\tools\Build-Release.ps1 -Source .\source\REFAK_1.3 -Baseline .\release\baseline\REFAK_Technician_v1.2.zip -Out .\release
+.\source\tools\Build-Release.ps1 -Out .\release -ManifestOnly
+```
+
+## Gotchas learned
+- PowerShell variable names are case-insensitive (`$K` and `$k` are the same variable).
+- In PS 5.1, `$PSScriptRoot` is empty inside `param()` defaults.
+- Write UTF-8 explicitly; `Get-Content`/`Set-Content` defaults caused mojibake.
+- Use `EventLogReader` rather than `Get-WinEvent` for big logs (0.7 s vs 203 s on the Security log).
+- Keep lab paths short; deep paths hit MAX_PATH.

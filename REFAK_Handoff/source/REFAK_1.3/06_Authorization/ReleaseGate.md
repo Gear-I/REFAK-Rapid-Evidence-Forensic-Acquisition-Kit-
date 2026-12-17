@@ -1,0 +1,3 @@
+# Stage 6 — release gate
+Pending: approved software version, execution policy, operator roles, network/classification scope, evidence repository, retention, CSSP incident workflow, test results, signed script approval, release owner and review interval. No production authorization is implied.
+References: https://www.dc3.mil/Tools/DC3-Validations/ ; https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wevtutil ; https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/get-filehash ; https://www.esd.whs.mil/Portals/54/Documents/DD/issuances/dodi/853003p.PDF (confirm current issuance locally).

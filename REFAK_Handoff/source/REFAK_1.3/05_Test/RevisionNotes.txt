@@ -1,0 +1,3 @@
+1.2: exit code propagation, preflight, incremental journal, discovery error recording, partial status, manifest hash display and size checking. No Windows runtime available. Hard interruption can leave unmanifested evidence; preserve it. Storage floor is not a full capacity estimate. Diagnostic does not test destination write permissions. No FTK binaries. Test all paths on Windows before use.
+
+1.3: runtime-tested on Windows 11 build 26300 (non-elevated suite). See docs\CHANGELOG.md and release TEST_RESULTS.md. Elevated suite provided, not yet run.

@@ -1,0 +1,40 @@
+REFAK 1.3 | Technician quick reference
+Development candidate - Windows 11 / Windows PowerShell 5.1 - no installation, no third-party binaries
+
+BEFORE ANY ACQUISITION
+1. Record case ID, device identifier, observed state and time. Confirm scope, authority and approved evidence
+   destination with the incident lead. If memory capture is requested, stop and obtain direction first.
+2. Do not reboot, log off, clear logs, run cleanup, or change network containment. Live collection changes
+   system state; record your actions. Do not use personal USB or cloud storage.
+
+START
+3. Open an elevated Command Prompt and run START_HERE.cmd from the toolkit folder.
+   If it reports "running scripts is disabled", stop and follow docs\DEPLOYMENT.md "Execution policy".
+   Never change the machine execution policy or disable security controls.
+4. Choose 1 (Diagnostic) first. Fix every BLOCK finding before collecting.
+
+MENU
+  2  Live event logs from this computer (Mode 1, requires elevation)
+  3  List storage devices - SYSTEM is this computer's OS disk and is never an evidence source
+  4  Targeted acquisition from an OFFLINE Windows volume (mount read-only or use a write blocker)
+  5  Raw image of a device or image file (typed confirmation of the source is required)
+  6  Verify an evidence folder        7  Report on an evidence folder
+  8  Convert evidence logs to text for your organization's APPROVED AI tool only
+Type AUTHORIZED only after confirming scope, source and destination.
+
+AFTER
+5. Record the evidence folder path, State, and the manifest SHA256 shown (also saved as
+   <folder>.manifest-sha256.txt beside the folder). Exit 0 complete, 1 failure, 2 partial.
+6. Partial or failed: preserve the folder, report failed items from collection.csv / artifacts.csv, notify the
+   incident lead. Never delete, edit or rerun into the same folder.
+7. Transfer the entire case folder plus its sidecar via approved channels. Complete chain_of_custody.csv
+   transfer columns and 04_SOP\ChainOfCustody.csv. Analyst verifies independently (option 6) and analyzes copies.
+
+STOP CONDITIONS
+Unclear authority, classification mismatch, volatile evidence priority, blocked execution, insufficient space,
+hash mismatch, or an evidence disk shown as SYSTEM: contact the incident lead.
+
+LIMITS
+Logical event log exports, targeted file copies and raw images only. No E01 (use 01_FTK procedure), no memory
+capture. Read-only protection in REFAK is software-only; it is not a hardware write blocker.
+Elevated paths are not yet validated (see docs\KNOWN_LIMITATIONS.md). No production authorization is implied.
