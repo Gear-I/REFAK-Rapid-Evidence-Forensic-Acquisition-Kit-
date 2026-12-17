@@ -1,0 +1,1 @@
+Test on authorized lab Windows 11: default and expanded profiles; cancellation; invalid case ID; non-admin; blocked script; missing destination; unavailable channels; full destination; zero exports; partial exports; altered/missing/extra files; independent verification; transfer and custody. Record actual results, duration and reviewer. No tests claimed passed.

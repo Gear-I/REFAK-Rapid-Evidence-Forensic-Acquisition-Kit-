@@ -1,0 +1,2 @@
+# Keep handoff/release files byte-exact so recorded SHA-256 hashes stay valid after checkout.
+REFAK_Handoff/** -text
