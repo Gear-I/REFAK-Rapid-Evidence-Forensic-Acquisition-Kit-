@@ -17,6 +17,7 @@ MENU
   2  Live event logs from this computer (Mode 1, requires elevation)
   3  List storage devices - SYSTEM is this computer's OS disk and is never an evidence source
   4  Targeted acquisition from an OFFLINE Windows volume (mount read-only or use a write blocker)
+     Copies registry hives that contain password hashes: treat the case folder as highly sensitive.
   5  Raw image of a device or image file (typed confirmation of the source is required)
   6  Verify an evidence folder        7  Report on an evidence folder
   8  Convert evidence logs to text for your organization's APPROVED AI tool only

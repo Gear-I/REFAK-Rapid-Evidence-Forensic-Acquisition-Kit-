@@ -33,7 +33,8 @@ $sameVol = (Get-REFAKVolumeRoot $pre.Destination) -eq (Get-REFAKVolumeRoot $src)
 if ($sameVol -and -not $LabSource) { throw 'Destination is on the same volume as the source.' }
 
 # Targeted artifact set: system registry hives, event logs, execution and persistence artifacts, per-user registry hives.
-# Deliberately excludes user documents, browser data and credential stores.
+# Deliberately excludes user documents and browser data. NOTE: SAM, SECURITY and SYSTEM together contain local
+# account password hashes, cached domain logon data and other system secrets; the case folder is highly sensitive.
 $targets = @(
   @{Rel='Windows\System32\config';Filter='SAM';Recurse=$false},
   @{Rel='Windows\System32\config';Filter='SECURITY';Recurse=$false},

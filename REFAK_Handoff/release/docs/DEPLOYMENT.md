@@ -58,8 +58,10 @@ Host changes caused by a Mode 1 run (documented, cannot be avoided by a live too
 3. Run Technician option `3` (or `02_Collector\Inventory.ps1`). The disk holding the running OS is marked
    `SYSTEM` and is never a valid source. Confirm the evidence disk by model, serial and size.
 4. Targeted acquisition: option `4`, giving the evidence volume root (e.g. `G:\`). It collects registry
-   hives, event logs, Prefetch, Amcache, SRUM, scheduled tasks, NTUSER.DAT and UsrClass.dat. It does not
-   collect user documents, browser data or credential stores. Locked or unreadable files are journaled as Failed
+   hives (SAM, SECURITY, SOFTWARE, SYSTEM, DEFAULT), event logs, Prefetch, Amcache, SRUM, scheduled tasks,
+   NTUSER.DAT and UsrClass.dat. **SAM, SECURITY and SYSTEM together contain local account password hashes,
+   cached domain logon data and other system secrets**: treat the case folder as highly sensitive. It does not
+   collect user documents or browser data. Locked or unreadable files are journaled as Failed
    and the case is marked Partial.
 5. Raw image: option `5`, with `\\.\PhysicalDriveN` (elevated) or an image file. REFAK hashes the
    source before imaging, during imaging and after imaging, then hashes the image file. Free space equal to the

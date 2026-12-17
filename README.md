@@ -223,7 +223,7 @@ that already exists. The lab folders keep copies of this PC's event logs afterwa
 
 **Building a release:** see "How to work on it" in `REFAK_Handoff/HANDOFF.md`. `Build-Release.ps1` deletes its output
 folder first, so copy the baseline zip and the release-only files (`INDEX.md`, `TEST_MATRIX.md`, `TEST_RESULTS.md`,
-`results/`) out of it before rebuilding.
+`results/`, `tools/Build-Release.ps1`) out of it before rebuilding.
 
 ## License
 

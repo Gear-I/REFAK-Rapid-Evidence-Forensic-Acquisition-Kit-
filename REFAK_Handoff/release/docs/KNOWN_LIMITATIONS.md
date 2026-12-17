@@ -52,6 +52,9 @@ See TEST_RESULTS.md sections 5 and 6.
 - `Inventory.ps1` relies on WMI associations. Storage Spaces, dynamic disks and some RAID controllers can
   report no volume mapping. Confirm by serial number.
 - The offline target list is fixed in `OfflineAcquire.ps1`. It is not configurable per case yet.
+- Offline acquisition copies the SAM, SECURITY and SYSTEM hives, which together contain local account password
+  hashes, cached domain logon data and other system secrets. Earlier documentation wrongly said credential stores
+  were excluded. Case folders from option 4 need the same protection as credentials.
 - Hashes prove integrity after acquisition. They do not prove the source logs are complete or authentic.
 
 ## Open questions for the release authority

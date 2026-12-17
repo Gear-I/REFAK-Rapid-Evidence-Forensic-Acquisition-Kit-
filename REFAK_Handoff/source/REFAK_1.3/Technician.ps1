@@ -65,6 +65,7 @@ try {
     }
     '4' {
       Write-Host 'The source volume must be mounted READ-ONLY or behind a write blocker. Software read-only handles do not stop OS writes to a read-write mount.' -ForegroundColor Yellow
+      Write-Host 'This copies the SAM, SECURITY and SYSTEM registry hives, which contain password hashes. Treat the case folder as highly sensitive.' -ForegroundColor Yellow
       $src = (Read-Host 'Offline Windows volume root (e.g. G:\)').Trim('"',' '); $id = Read-Case; $dest = Read-Dest
       Confirm-Auth "copy targeted artifacts from $src into $dest"
       $folder = & (Join-Path $PSScriptRoot '02_Collector\OfflineAcquire.ps1') -SourceRoot $src -Destination $dest -CaseId $id -Authorized

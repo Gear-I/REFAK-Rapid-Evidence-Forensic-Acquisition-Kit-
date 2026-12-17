@@ -11,7 +11,7 @@ $LabRoot = (Resolve-Path $LabRoot).Path
 $dest = Join-Path $LabRoot 'dest'; New-Item -ItemType Directory $dest | Out-Null
 $results = New-Object System.Collections.Generic.List[object]
 function Add-R($id,$mode,$name,$expected,$actual,[bool]$pass) {
-  $results.Add([pscustomobject]@{Id=$id;Mode=$mode;Test=$name;Expected=$expected;Actual=(($actual -replace '\s+',' ').Trim());Result=$(if($pass){'PASS'}else{'FAIL'});UTC=[datetime]::UtcNow.ToString('o')})
+  $results.Add([pscustomobject]@{Id=$id;Mode=$mode;Test=$name;Expected=$expected;Actual=(([string]$actual -replace '\s+',' ').Trim());Result=$(if($pass){'PASS'}else{'FAIL'});UTC=[datetime]::UtcNow.ToString('o')})
   Write-Host ("{0} {1} {2}" -f $id,$(if($pass){'PASS'}else{'FAIL'}),$name)
 }
 function Invoke-Child([string]$cmd) { $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command $cmd 2>&1 | Out-String -Width 300; [pscustomobject]@{Out=$o;Code=$LASTEXITCODE} }
@@ -183,6 +183,64 @@ if ($off) { $c3 = Copy-Case $off 'conv_off'
   Add-R T77 Mode4 'Unreadable .evtx (synthetic bytes) reported, no crash' 'Offline case: 4 evtx listed as unreadable in SUMMARY' (Line $r.Out 'LOGS=') ($r.Out -match 'LOGS=0 UNREAD=4' -and $sum -match 'could not be read') }
 if ($evt1) { $c4 = Copy-Case $evt1 'conv_menu'; $o = Invoke-Tech @('8',$c4)
   Add-R T78 Mode4 'Technician option 8 (convert for AI review)' 'Exit 0, extract written, approved-tool warning shown' ("exit=$($o.Code) " + (Line $o.Out 'Logs read')) ($o.Code -eq 0 -and (Test-Path "$c4.text\SUMMARY.md") -and $o.Out -match 'approved AI tool') }
+
+# ---------- Revision 4 review fixes ----------
+# Records files created under $dir while $act runs (events are queued, so a child process is covered).
+function Get-CreatedDuring([string]$dir,[scriptblock]$act) {
+  $w = New-Object IO.FileSystemWatcher $dir; $w.IncludeSubdirectories = $true
+  $sid = 'refak_watch_' + [guid]::NewGuid().ToString('N')
+  $null = Register-ObjectEvent -InputObject $w -EventName Created -SourceIdentifier $sid
+  $w.EnableRaisingEvents = $true
+  try { $out = & $act } finally { Start-Sleep -Milliseconds 500; $w.EnableRaisingEvents = $false }
+  $ev = @(Get-Event -SourceIdentifier $sid -ErrorAction SilentlyContinue)
+  $ev | Remove-Event; Unregister-Event -SourceIdentifier $sid; $w.Dispose()
+  [pscustomobject]@{ Out=$out; Created=@($ev | ForEach-Object { $_.SourceEventArgs.FullPath }) }
+}
+$d80 = Join-Path $LabRoot 'r4_blocked'; New-Item -ItemType Directory $d80 | Out-Null
+$w = Get-CreatedDuring $d80 { Invoke-Child "(& '$Toolkit\Preflight.ps1' -Destination '$d80' -MinFreeBytes 1PB -Diagnostic).Findings | Format-Table -AutoSize | Out-String -Width 300" }
+Add-R T80 Common 'Preflight writes no probe after a blocking finding' 'No file created in destination; finding Not probed' ("created=$($w.Created.Count) " + (Line $w.Out.Out 'Not probed')) ($w.Created.Count -eq 0 -and $w.Out.Out -match 'Not probed')
+
+$d81 = Join-Path $synth.OfflineVolume 'r4_dest_inside'; New-Item -ItemType Directory $d81 | Out-Null
+$w = Get-CreatedDuring $synth.OfflineVolume { Invoke-Child "try { & '$Toolkit\02_Collector\OfflineAcquire.ps1' -SourceRoot '$($synth.OfflineVolume)' -Destination '$d81' -CaseId LAB081 -Authorized -LabSource } catch { `$_.Exception.Message }" }
+Remove-Item -LiteralPath $d81
+Add-R T81 Mode2 'Destination inside source refused before any write' 'Refused; no file created in the source tree' ("created=$($w.Created.Count) " + (Line $w.Out.Out 'inside the source')) ($w.Created.Count -eq 0 -and $w.Out.Out -match 'inside the source')
+
+$r4 = Join-Path $LabRoot 'r4src'; New-Item -ItemType Directory $r4 | Out-Null
+$syn4 = & (Join-Path $Toolkit '05_Test\New-SyntheticEvidence.ps1') -LabRoot $r4 -ImageMB 1
+$d82 = Join-Path $LabRoot 'r4_dest'; New-Item -ItemType Directory $d82 | Out-Null
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+$deny = @((Join-Path $syn4.OfflineVolume 'Windows\Prefetch'), (Join-Path $syn4.OfflineVolume 'Windows\System32\winevt\Logs'))
+foreach ($p in $deny) { $null = & icacls.exe $p /deny "${me}:(RD)" }
+try { $r = Invoke-Child "`$f = & '$Toolkit\02_Collector\OfflineAcquire.ps1' -SourceRoot '$($syn4.OfflineVolume)' -Destination '$d82' -CaseId LAB082 -Authorized -LabSource; 'FOLDER=' + `$f" }
+finally { foreach ($p in $deny) { $null = & icacls.exe $p /remove:d $me } }
+$c82 = if ($r.Out -match 'FOLDER=(.+)') { $Matches[1].Trim() } else { $null }
+if ($c82 -and (Test-Path $c82)) {
+  $m82 = Get-Content (Join-Path $c82 'metadata.json') -Raw | ConvertFrom-Json
+  $lf = @(Import-Csv (Join-Path $c82 'artifacts.csv') | Where-Object { $_.Status -eq 'Failed' -and $_.Detail -like 'Cannot list folder*' })
+  $v82 = Verify-Result $c82
+  Add-R T82 Mode2 'Unlistable folders recorded as Failed (case Partial)' '2 Failed "Cannot list folder" rows; State Partial; folder verifies' ("state=$($m82.State) listFailed=$($lf.Count) verify=$v82") ($m82.State -eq 'Partial' -and $lf.Count -eq 2 -and $v82 -match 'VERIFY_OK')
+  $r = Invoke-Child "`$null = & '$conv' -EvidenceFolder '$c82'"
+  $s82 = Get-Content (Join-Path "$c82.text" 'SUMMARY.md') -Raw -ErrorAction SilentlyContinue
+  Add-R T83 Mode4 'Converter lists failed offline event logs as not available' 'winevt\Logs folder listed under Logs NOT available, with reason' ('line=' + ([string]($s82 -split "`n" | Where-Object { $_ -match 'winevt' } | Select-Object -First 1) -replace [regex]::Escape($LabRoot),'<LAB>')) ($s82 -match 'Event logs \(Windows\\System32\\winevt\\Logs\): not collected \(Failed: Cannot list folder')
+} else { Add-R T82 Mode2 'Unlistable folders recorded as Failed (case Partial)' 'Case folder' ("no folder; " + $r.Out.Substring(0,[Math]::Min(300,$r.Out.Length))) $false }
+
+if ($evt1) {
+  $c84 = Copy-Case $evt1 'conv_bound'
+  $null = Invoke-Child "`$null = & '$conv' -EvidenceFolder '$c84' -OutFolder '$c84.full' -MaxPerEventId 100000; `$null = & '$conv' -EvidenceFolder '$c84' -OutFolder '$c84.n2' -MaxPerEventId 2"
+  function Get-KeyRecs($d) { Get-ChildItem $d -Filter 'key_events*.txt' -ErrorAction SilentlyContinue | Get-Content | Where-Object { $_ -notmatch '^#' -and $_ -match '\| rec ' } | ForEach-Object { $p = $_ -split ' \| '; [pscustomobject]@{T=$p[0];K=($p[1] + '|' + ($p[2] -split ' ')[0])} } }
+  $full = @(Get-KeyRecs "$c84.full"); $n2 = @(Get-KeyRecs "$c84.n2"); $bad = 0
+  foreach ($g in ($full | Group-Object K)) {
+    $exp = @($g.Group | Sort-Object T -Descending | Select-Object -First 2); $got = @($n2 | Where-Object K -eq $g.Name)
+    if ($got.Count -ne $exp.Count -or @($got | Where-Object { $_.T -lt ($exp | Sort-Object T | Select-Object -First 1).T }).Count) { $bad++ }
+  }
+  Add-R T84 Mode4 'Bounded per-ID buffers keep the newest N events' '-MaxPerEventId 2 selects the newest 2 per event ID, same as an unbounded run' ("records=$($full.Count) ids=$(@($full | Group-Object K).Count) mismatchedIds=$bad") ($full.Count -gt 0 -and $bad -eq 0)
+  $txt = (Get-Content "$c84.n2\SUMMARY.md","$c84.n2\PROMPT.txt" -Raw -ErrorAction SilentlyContinue) -join "`n"
+  Add-R T85 Mode4 'REFAK path tag is marked unverified' 'No [REFAK self]; PROMPT says the tag is not proof' ("selfTag=$($txt -match 'REFAK self') notProof=$($txt -match 'not proof')") ($txt -notmatch 'REFAK self' -and $txt -match 'not proof')
+}
+
+$keep = Join-Path $LabRoot 'keep.txt'; 'keep' | Set-Content $keep
+$o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Toolkit '05_Test\Run-Tests.ps1') -LabRoot $LabRoot -ResultsCsv (Join-Path $LabRoot 'nested.csv') -Toolkit $Toolkit 2>&1 | Out-String; $code = $LASTEXITCODE
+Add-R T86 Common 'Run-Tests refuses an existing lab folder' 'Exit 1; existing files left in place' ("exit=$code keep=$(Test-Path $keep)") ($code -eq 1 -and (Test-Path $keep) -and $o -match 'already exists')
 
 # ---------- Toolkit and host-write checks ----------
 $tkHashAfter = Get-TreeHash $Toolkit
