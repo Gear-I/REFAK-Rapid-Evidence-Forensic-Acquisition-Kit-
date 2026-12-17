@@ -5,7 +5,7 @@
 "B04","Collection, non-admin","Exit 1, no output folder","exit 1; new items=0; If volatile evidence is required, stop and contact the incident lead first. STOP / ESCALATE: Approved elevated session required. Contact incident lead; do not bypass controls.","PASS"
 "B05","Cancel at AUTHORIZED prompt","Exit 1, cancelled","exit 1; If volatile evidence is required, stop and contact the incident lead first. STOP / ESCALATE: Collection cancelled.","PASS"
 "B06","Collect.ps1 without -Authorized","Error, no output","new items=0; powershell.exe : Explicit collection authorization required.","PASS"
-"B07","Invalid case ID","Parameter validation error","powershell.exe :  C:\Users\diell\AppData\Local\Claude-Data\anthropicpbc.claude_fnn82j28hfe8t\scratch-workspaces\10bb10ed-f84d-48ea-9987-8","PASS"
+"B07","Invalid case ID","Parameter validation error","powershell.exe :  <WORKSPACE>","PASS"
 "B08","Verify clean folder","Pass (exit 0)","exit 0","PASS"
 "B09","Verify modified file","Fail","exit 1 ERR: Evidence verification failed","PASS"
 "B10","Verify missing file","Fail","exit 1 ERR: Evidence verification failed","PASS"

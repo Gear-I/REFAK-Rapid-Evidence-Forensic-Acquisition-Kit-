@@ -164,3 +164,47 @@ E06 and E07 ran the revision-4 checks that come before Preflight (destination no
 disk) and passed them with a valid destination. **Not exercised:** the refusal paths of those checks with a real
 volume or device (a destination on the evidence volume or on the disk being imaged). The Local edition was not run elevated.
 Lab residue left by the suite: C:\lab_elev_r4 (exported host event logs, synthetic files, case folders); the VHDX was deleted.
+
+## 10. Revision 5: documentation fix and revision-4 checks in the suite (see CHANGELOG revision 5)
+Rebuilt both editions from the revision-5 source. Each extracted package matched its own `PACKAGE_SHA256.txt` (29 files);
+compared with revision 4, only `Technician.ps1`, `READ_FIRST.txt`, `02_Collector/OfflineAcquire.ps1` (comment only),
+`05_Test/Run-Tests.ps1` and three docs changed. The baseline zip is unchanged (A535AF0A...6819). Same host,
+non-elevated, synthetic data only. The editions ran from a lab folder under the user profile; the 3 lab paths in each
+CSV were replaced with `<LAB>\` afterwards, and nothing else in the files changed.
+
+The ad-hoc checks from section 8 are now tests T80 to T86 in `Run-Tests.ps1`. The `Build-Release.ps1` check is not,
+because that script is not part of the toolkit package.
+
+Non-elevated suite (`results/v1.3r5_*_nonelevated.csv`):
+
+| Run | Pass | Fail |
+|---|---|---|
+| Development tree (revision 5 source) | 53 | 0 |
+| Extracted `REFAK_1.3_Portable.zip` | 53 | 0 |
+| Extracted `REFAK_1.3_Local.zip` | 53 | 0 |
+
+The new tests were also run against the revision-3 versions of `Preflight.ps1`, `OfflineAcquire.ps1` and
+`ConvertTo-AIText.ps1`: T80, T81, T82, T83 and T85 FAIL there, so each detects the defect it covers. T84 passes on
+revision 3, because the unbounded and bounded selections agree on this host's logs; it guards the newest-N result, not
+the memory bound itself. T86 tests `Run-Tests.ps1`, which was not reverted.
+
+After code review, T84 and T85 were made stricter:
+- T84 compares record IDs, not just counts and times, and requires distinct records.
+- T85 checks every key event line: each PowerShell event whose fields contain a REFAK script path must carry
+  `[mentions REFAK script path, unverified]`, and no other event may. The suite's own earlier `powershell.exe` runs
+  leave such events in the live collection (562 to 662 per run here).
+
+Three deliberately broken copies of the converter confirmed the stricter tests (each run 52/53, failing only the
+named test):
+
+| Broken copy | Failing test | Observed |
+|---|---|---|
+| Newest record written twice, second-newest dropped | T84 | 21 of 21 event IDs mismatched |
+| Old `[REFAK self]` tag | T85 | 562 events untagged, `[REFAK self]` found |
+| No tag at all | T85 | 562 events untagged |
+
+That run also showed that a test with an empty observed value was printed as FAIL but left out of the results CSV. The
+recorder now stores every row; on the reverted scripts the CSV then held all 5 failures.
+
+The elevated suite was not rerun on revision 5. The only changes on its path are a comment in `OfflineAcquire.ps1` and
+one extra warning line in Technician option 4; section 9 (revision 4) still describes the collectors.

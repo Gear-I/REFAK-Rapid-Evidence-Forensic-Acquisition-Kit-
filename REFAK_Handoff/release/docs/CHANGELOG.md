@@ -1,5 +1,18 @@
 # REFAK version history
 
+## 1.3.0-dev, revision 5 (2026-12-17)
+Test results: `TEST_RESULTS.md` section 10. No collector logic changed.
+- Documentation fix: offline acquisition copies the SAM, SECURITY and SYSTEM hives, which contain local account
+  password hashes, cached domain logon data and other system secrets. DEPLOYMENT.md and a comment in
+  `OfflineAcquire.ps1` wrongly said credential stores were excluded. READ_FIRST.txt, KNOWN_LIMITATIONS.md and the
+  Technician option 4 warning now say so.
+- `Run-Tests.ps1`: tests T80 to T86 cover the revision-4 fixes (no write probe after a blocking finding, destination
+  inside the source refused before any write, unlistable folders recorded as Failed, failed offline event logs listed
+  by the converter, newest-N selection with bounded buffers, unverified REFAK path tag, refusal of an existing lab
+  folder). Each of T80 to T83 and T85 fails against the revision-3 scripts.
+- `Run-Tests.ps1`: a test whose observed value was empty could be printed as FAIL but left out of the results CSV.
+  The recorder now always stores the row.
+
 ## 1.3.0-dev, revision 4 (2026-12-17)
 Review fixes. Test results: `TEST_RESULTS.md` section 8. The elevated suite has not been run on revision 4.
 - Preflight skips its write probe once a blocking check has failed. Offline acquisition rejects a destination

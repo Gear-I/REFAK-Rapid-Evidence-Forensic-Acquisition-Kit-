@@ -4,8 +4,8 @@ Legend: **VALIDATED** = passed an actual runtime test (test IDs given) · **FAIL
 **NOT TESTED** = no test yet · **N/I** = not implemented · **N/F** = not feasible in this environment
 
 Test host: Windows 11 Home build 26300, Windows PowerShell 5.1.26100 x64, NTFS fixed disks. Non-elevated suite plus elevated runs 1 (6/8), 2 (8/8) and 3 (8/8, revision 4).
-Non-elevated suite (46 tests) passes on the development tree, the extracted Portable zip and the extracted Local zip, in revision 3 and again in revision 4 (TEST_RESULTS.md section 8).
-Elevated suite: 8/8 on revision 2 (run 2) and again 8/8 on the extracted revision-4 Portable zip (run 3, TEST_RESULTS.md section 9). The Local edition was not run elevated.
+Non-elevated suite passes on the development tree, the extracted Portable zip and the extracted Local zip: 46/46 in revisions 3 and 4 (TEST_RESULTS.md section 8), 53/53 in revision 5 with the revision-4 checks added as T80 to T86 (section 10).
+Elevated suite: 8/8 on revision 2 (run 2) and again 8/8 on the extracted revision-4 Portable zip (run 3, TEST_RESULTS.md section 9). Not rerun on revision 5 (no collector logic changed). The Local edition was not run elevated.
 
 ## Compatibility
 | Item | Status | Evidence |
