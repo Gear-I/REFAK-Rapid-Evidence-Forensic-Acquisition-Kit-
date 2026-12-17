@@ -227,15 +227,33 @@ if ($c82 -and (Test-Path $c82)) {
 if ($evt1) {
   $c84 = Copy-Case $evt1 'conv_bound'
   $null = Invoke-Child "`$null = & '$conv' -EvidenceFolder '$c84' -OutFolder '$c84.full' -MaxPerEventId 100000; `$null = & '$conv' -EvidenceFolder '$c84' -OutFolder '$c84.n2' -MaxPerEventId 2"
-  function Get-KeyRecs($d) { Get-ChildItem $d -Filter 'key_events*.txt' -ErrorAction SilentlyContinue | Get-Content | Where-Object { $_ -notmatch '^#' -and $_ -match '\| rec ' } | ForEach-Object { $p = $_ -split ' \| '; [pscustomobject]@{T=$p[0];K=($p[1] + '|' + ($p[2] -split ' ')[0])} } }
+  # Parses key_events lines: UTC time | channel | ID description | level | provider | rec N | fields
+  function Get-KeyRecs($d) {
+    Get-ChildItem $d -Filter 'key_events*.txt' -ErrorAction SilentlyContinue | Get-Content | Where-Object { $_ -notmatch '^#' } | ForEach-Object {
+      if ($_ -match '^(\S+) \| (.+?) \| (\d+) (.*?) \| (\w+) \| (.*?) \| rec (\d+) \| ?(.*)$') {
+        [pscustomobject]@{T=$Matches[1];K=($Matches[2] + '|' + $Matches[3]);Ch=$Matches[2];Desc=$Matches[4];Rec=$Matches[7];Fields=$Matches[8];RK=($Matches[2] + '|' + $Matches[7])} } } }
   $full = @(Get-KeyRecs "$c84.full"); $n2 = @(Get-KeyRecs "$c84.n2"); $bad = 0
+  # Compares record IDs, not just times. Events can share a timestamp (1 s resolution), so the expected set is: every
+  # event newer than the 2nd-newest time, filled up from events at that time. Selected records must be distinct.
   foreach ($g in ($full | Group-Object K)) {
-    $exp = @($g.Group | Sort-Object T -Descending | Select-Object -First 2); $got = @($n2 | Where-Object K -eq $g.Name)
-    if ($got.Count -ne $exp.Count -or @($got | Where-Object { $_.T -lt ($exp | Sort-Object T | Select-Object -First 1).T }).Count) { $bad++ }
+    $sorted = @($g.Group | Sort-Object T -Descending); $want = [Math]::Min(2,$sorted.Count); $thr = $sorted[$want - 1].T
+    $got = @($n2 | Where-Object K -eq $g.Name); $fullRk = @($g.Group | ForEach-Object RK)
+    $must = @($sorted | Where-Object { $_.T -gt $thr } | ForEach-Object RK)
+    $ok = $got.Count -eq $want -and @($got.RK | Select-Object -Unique).Count -eq $got.Count -and
+          @($got | Where-Object { $fullRk -notcontains $_.RK -or $_.T -lt $thr }).Count -eq 0 -and
+          @($must | Where-Object { $got.RK -notcontains $_ }).Count -eq 0
+    if (-not $ok) { $bad++ }
   }
-  Add-R T84 Mode4 'Bounded per-ID buffers keep the newest N events' '-MaxPerEventId 2 selects the newest 2 per event ID, same as an unbounded run' ("records=$($full.Count) ids=$(@($full | Group-Object K).Count) mismatchedIds=$bad") ($full.Count -gt 0 -and $bad -eq 0)
-  $txt = (Get-Content "$c84.n2\SUMMARY.md","$c84.n2\PROMPT.txt" -Raw -ErrorAction SilentlyContinue) -join "`n"
-  Add-R T85 Mode4 'REFAK path tag is marked unverified' 'No [REFAK self]; PROMPT says the tag is not proof' ("selfTag=$($txt -match 'REFAK self') notProof=$($txt -match 'not proof')") ($txt -notmatch 'REFAK self' -and $txt -match 'not proof')
+  Add-R T84 Mode4 'Bounded per-ID buffers keep the newest N events' '-MaxPerEventId 2 selects the newest 2 distinct records per event ID, same as an unbounded run' ("records=$($full.Count) ids=$(@($full | Group-Object K).Count) mismatchedIds=$bad") ($full.Count -gt 0 -and $bad -eq 0)
+  # The suite's own earlier powershell.exe runs leave Windows PowerShell 400/800 events whose command line holds a
+  # REFAK script path, so the live collection always has events that must carry the tag.
+  $rx = 'REFAK[^;]*\\(Technician|Preflight|Collect|Common|Inventory|OfflineAcquire|RawImage|Verify|Report|ConvertTo-AIText|Run-Tests|Run-ElevatedTests|New-SyntheticEvidence)\.ps1'
+  $tag = '[mentions REFAK script path, unverified]'
+  $shouldTag = @($full | Where-Object { $_.Ch -like '*PowerShell*' -and $_.Fields -match $rx })
+  $missing = @($shouldTag | Where-Object { -not $_.Desc.StartsWith($tag) }).Count
+  $extra = @($full | Where-Object { $_.Desc.StartsWith($tag) -and -not ($_.Ch -like '*PowerShell*' -and $_.Fields -match $rx) }).Count
+  $txt = (Get-Content (@(Get-ChildItem "$c84.full" -Filter 'key_events*.txt' | ForEach-Object FullName) + "$c84.full\SUMMARY.md","$c84.full\PROMPT.txt") -Raw -ErrorAction SilentlyContinue) -join "`n"
+  Add-R T85 Mode4 'REFAK path tag is marked unverified' 'Every key event with a REFAK script path tagged unverified, no other event tagged; no [REFAK self]; PROMPT says the tag is not proof' ("expectedTagged=$($shouldTag.Count) untagged=$missing wronglyTagged=$extra selfTag=$($txt -match 'REFAK self') notProof=$($txt -match 'not proof')") ($shouldTag.Count -gt 0 -and $missing -eq 0 -and $extra -eq 0 -and $txt -notmatch 'REFAK self' -and $txt -match 'not proof')
 }
 
 $keep = Join-Path $LabRoot 'keep.txt'; 'keep' | Set-Content $keep
