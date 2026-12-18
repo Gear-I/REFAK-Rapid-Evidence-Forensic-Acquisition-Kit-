@@ -208,3 +208,27 @@ recorder now stores every row; on the reverted scripts the CSV then held all 5 f
 
 The elevated suite was not rerun on revision 5. The only changes on its path are a comment in `OfflineAcquire.ps1` and
 one extra warning line in Technician option 4; section 9 (revision 4) still describes the collectors.
+
+## 11. Revision 6: T84 and T85 made independent of the host (see CHANGELOG revision 6)
+Only `05_Test/Run-Tests.ps1` changed. Both editions rebuilt; each extracted package matched its own
+`PACKAGE_SHA256.txt` (29 files); baseline unchanged (A535AF0A...6819). Same host, non-elevated, synthetic data only. The
+3 lab paths in each CSV (`results/v1.3r6_*_nonelevated.csv`) were replaced with `<LAB>\` afterwards.
+
+| Run | Pass | Fail | T85 marker event found and tagged |
+|---|---|---|---|
+| Development tree (revision 6 source) | 53 | 0 | yes |
+| Toolkit copy in a folder whose path has no "REFAK" | 53 | 0 | yes |
+| Extracted `REFAK_1.3_Portable.zip` | 53 | 0 | yes |
+| Extracted `REFAK_1.3_Local.zip` | 53 | 0 | yes |
+
+Broken converter copies (each run 52/53, failing only the named test):
+
+| Broken copy | Failing test | Observed |
+|---|---|---|
+| Extra event ID added to the bounded output only | T84 | extraIds=1, no other mismatch |
+| No tag at all | T85 | marker event untagged; 810 events untagged |
+
+The elevated suite was not rerun; it does not use `Run-Tests.ps1`.
+
+The zips were rebuilt once more after the revision-6 CHANGELOG entry was written. Compared with the tested build, only
+`docs/CHANGELOG.md` differs in each package.
